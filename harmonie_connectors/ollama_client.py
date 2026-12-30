@@ -2,7 +2,7 @@
 import json
 import threading
 import time
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, Iterator
 
 import httpx
 
@@ -56,8 +56,8 @@ def healthcheck() -> Dict[str, Any]:
         return {"status": "error", "error": str(e)}
 
 
-def _make_cache_key(model: str, prompt: str, system: str, token_limit: int) -> tuple:
-    return model, prompt, system, token_limit
+def _make_cache_key(model: str, prompt: str, system: str, token_limit: int, images: Optional[list] = None) -> tuple:
+    return model, prompt, system, token_limit, tuple(images or ())
 
 
 def _read_cache(key: tuple, start_time: float) -> Optional[Dict[str, Any]]:
@@ -124,12 +124,13 @@ def generate(
     model: str = DEFAULT_MODEL,
     system: str = SYSTEM_PROMPT,
     max_tokens: Optional[int] = None,
+    images: Optional[list] = None,
 ) -> Dict[str, Any]:
     """Génère une réponse avec un budget de tokens adapté et un cache compressé."""
     global _cache_misses
     start_time = time.time()
     token_limit = max_tokens if max_tokens is not None else MAX_TOKENS
-    cache_key = _make_cache_key(model, prompt, system, token_limit)
+    cache_key = _make_cache_key(model, prompt, system, token_limit, images)
     cached = _read_cache(cache_key, start_time)
     if cached is not None:
         return cached
@@ -138,20 +139,23 @@ def generate(
 
     try:
         client = _get_client()
+        payload = {
+            "model": model,
+            "prompt": prompt,
+            "system": system,
+            "stream": False,
+            "options": {
+                "num_predict": token_limit,
+                "temperature": TEMPERATURE,
+                "top_p": 0.9,
+                "top_k": 40,
+            },
+        }
+        if images is not None:
+            payload["images"] = images
         response = client.post(
             f"{OLLAMA_URL}/api/generate",
-            json={
-                "model": model,
-                "prompt": prompt,
-                "system": system,
-                "stream": False,
-                "options": {
-                    "num_predict": token_limit,
-                    "temperature": TEMPERATURE,
-                    "top_p": 0.9,
-                    "top_k": 40,
-                },
-            },
+            json=payload,
             timeout=DEFAULT_TIMEOUT,
         )
         response.raise_for_status()
@@ -187,6 +191,75 @@ def generate(
         return {"status": "error", "error": "Timeout", "elapsed_s": round(time.time() - start_time, 2)}
     except Exception as e:
         return {"status": "error", "error": str(e), "elapsed_s": round(time.time() - start_time, 2)}
+
+
+def generate_stream(
+    prompt: str,
+    model: str = DEFAULT_MODEL,
+    system: str = SYSTEM_PROMPT,
+    max_tokens: Optional[int] = None,
+    images: Optional[list] = None,
+) -> Iterator[Dict[str, Any]]:
+    """Diffuse les fragments Ollama et retourne les métriques dans un événement final."""
+    token_limit = max_tokens if max_tokens is not None else MAX_TOKENS
+    start_time = time.time()
+    payload = {
+        "model": model,
+        "prompt": prompt,
+        "system": system,
+        "stream": True,
+        "options": {
+            "num_predict": token_limit,
+            "temperature": TEMPERATURE,
+            "top_p": 0.9,
+            "top_k": 40,
+        },
+    }
+    if images is not None:
+        payload["images"] = images
+    try:
+        with _get_client().stream(
+            "POST",
+            f"{OLLAMA_URL}/api/generate",
+            json=payload,
+            timeout=DEFAULT_TIMEOUT,
+        ) as response:
+            response.raise_for_status()
+            for line in response.iter_lines():
+                if not line:
+                    continue
+                data = json.loads(line)
+                if not data.get("done"):
+                    yield {"type": "delta", "response": data.get("response", "")}
+                    continue
+                prompt_tokens = data.get("prompt_eval_count")
+                completion_tokens = data.get("eval_count")
+                total_tokens = None
+                if prompt_tokens is not None or completion_tokens is not None:
+                    total_tokens = (prompt_tokens or 0) + (completion_tokens or 0)
+                tokens_per_second = None
+                eval_duration = data.get("eval_duration")
+                if completion_tokens and eval_duration:
+                    tokens_per_second = round(completion_tokens * 1e9 / eval_duration, 2)
+                yield {
+                    "type": "done",
+                    "result": {
+                        "status": "ok",
+                        "response": "",
+                        "elapsed_s": round(time.time() - start_time, 2),
+                        "model": model,
+                        "max_tokens": token_limit,
+                        "prompt_tokens": prompt_tokens,
+                        "completion_tokens": completion_tokens,
+                        "total_tokens": total_tokens,
+                        "tokens_per_second": tokens_per_second,
+                        "cache_hit": False,
+                    },
+                }
+    except httpx.TimeoutException:
+        yield {"type": "error", "error": "Timeout", "elapsed_s": round(time.time() - start_time, 2)}
+    except Exception as error:
+        yield {"type": "error", "error": str(error), "elapsed_s": round(time.time() - start_time, 2)}
 
 
 def generate_complex(

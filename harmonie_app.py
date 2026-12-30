@@ -12,16 +12,24 @@ import webbrowser
 import re
 import os
 import platform
+import queue
 from ui.mystical_theme import Fonts, Draw, ThemeA, ThemeB
 from ui.icons import load_all_icons
 from ui.layout import input_layout
+from ui.media import media_height
+from ui.text_layout import message_text_height
 from harmonie_connectors.ollama_client import healthcheck, close as close_ollama
+from harmonie_connectors.comfyui_client import ComfyUIClient
+from harmonie_connectors.web_image_search import WebImageSearch
+from harmonie_connectors.vision_analyzer import OllamaVisionAnalyzer
 from harmonie_core.voice_modulator import HarmonieVoice
 from harmonie_core.conversation_manager import ConversationManager
 from harmonie_core.speech_to_text import SpeechToText
 from harmonie_core.settings_manager import SettingsManager
 from harmonie_core.orchestrator import Orchestrator
 from harmonie_core.code_generator import save_code_to_file
+from harmonie_core.media import MediaEngine, media_uri
+from harmonie_core.vector_memory import LocalVectorMemory
 
 MIN_W, MIN_H = 800, 600
 FPS = 60
@@ -100,17 +108,37 @@ class SideItem:
 # === MESSAGE ===
 
 class Msg:
-    def __init__(self, text, is_user=True, msg_id=None):
+    def __init__(self, text, is_user=True, msg_id=None, attachment=None):
         self.text = text
         self.is_user = is_user
         self.msg_id = msg_id
+        self.attachment = attachment
         self.font = Fonts.get(15)
+        self.links = re.findall(r'https?://\S+', text)
+        self.link_rects = []
+        self.media_rects = []
+
+    def set_text(self, text):
+        self.text = text
         self.links = re.findall(r'https?://\S+', text)
         self.link_rects = []
     
     def draw(self, surface, x, y, theme, max_w=500, icon_surfaces=None):
         self.link_rects = []
-        h = Draw.message(surface, x, y, self.text, self.is_user, theme, self.font, max_w, icon_surfaces)
+        self.media_rects = []
+        h = Draw.message(
+            surface,
+            x,
+            y,
+            self.text,
+            self.is_user,
+            theme,
+            self.font,
+            max_w,
+            icon_surfaces,
+            attachment=self.attachment,
+            media_rects=self.media_rects,
+        )
         
         if self.links:
             lf = Fonts.get(11)
@@ -128,6 +156,12 @@ class Msg:
         for r, link in self.link_rects:
             if r.collidepoint(pos):
                 return link
+        return None
+
+    def check_media(self, pos):
+        for rect, attachment in self.media_rects:
+            if rect.collidepoint(pos):
+                return attachment
         return None
 
 # === APPLICATION ===
@@ -159,7 +193,18 @@ class HarmonieApp:
         self.voice.set_profile(self.settings.get("voice_profile", "chaleureuse"))
         self.conv = ConversationManager()
         self.stt = SpeechToText()
-        self.orchestrator = Orchestrator()
+        self.memory = LocalVectorMemory()
+        self.orchestrator = Orchestrator(
+            memory=self.memory,
+            media_engine=MediaEngine(
+                image_generator=ComfyUIClient(),
+                web_search=WebImageSearch(),
+                vision_analyzer=OllamaVisionAnalyzer(),
+            ),
+        )
+        self.ui_events = queue.Queue()
+        self.voice_lock = threading.Lock()
+        self.status_message = ""
         
         # Icônes PNG professionnelles
         self.icons = load_all_icons(size=64)
@@ -182,9 +227,22 @@ class HarmonieApp:
         self.layout()
     
     def _load_history(self):
-        welcome = "Bonjour ! Comment puis-je vous aider aujourd'hui ?"
-        self.messages.append(Msg(welcome, is_user=False, msg_id=0))
-        self.conv.add_message("assistant", welcome)
+        history = self.conv.get_messages()
+        if not history:
+            welcome = "Bonjour ! Comment puis-je vous aider aujourd'hui ?"
+            self.messages.append(Msg(welcome, is_user=False, msg_id=0))
+            self.conv.add_message("assistant", welcome)
+            return
+        for index, message in enumerate(history):
+            metadata = message.get("metadata") or {}
+            self.messages.append(
+                Msg(
+                    message.get("content", ""),
+                    is_user=message.get("role") == "user",
+                    msg_id=index,
+                    attachment=metadata.get("attachment"),
+                )
+            )
     
     def layout(self):
         w, h = self.screen.get_size()
@@ -267,46 +325,85 @@ class HarmonieApp:
         self.input_text = ""
         self.input_active = False
         self.auto_scroll = True
+        self.status_message = ""
         
         self.messages.append(Msg(text, is_user=True, msg_id=len(self.messages)))
         self.conv.add_message("user", text)
-        
-        threading.Thread(target=self._ask, args=(text,), daemon=True).start()
-    
-    def _ask(self, user_text):
-        tid = f"thinking_{time.time()}"
+        tid = f"thinking_{time.time()}_{len(self.messages)}"
         self.messages.append(Msg("Je réfléchis...", is_user=False, msg_id=tid))
-        
+        threading.Thread(target=self._ask, args=(text, tid), daemon=True).start()
+
+    def _ask(self, user_text, tid):
         try:
+            def image_progress(data):
+                if data.get("type") == "progress":
+                    value = data.get("data", {}).get("value")
+                    text = f"Génération image : {value}%" if value is not None else "Génération image en cours..."
+                else:
+                    text = "Génération image : étape en cours..."
+                self.ui_events.put(("update", tid, text))
+
             environment_context = {
                 "os": platform.system(),
                 "ollama": self.ollama_ok,
-                "tools": ["maths", "code", "voix"],
+                "tools": ["maths", "code", "voix", "images"],
                 "country": None,
+                "progress_callback": image_progress,
             }
-            result = self.orchestrator.answer(
+            final_result = None
+            for event in self.orchestrator.answer_stream(
                 user_text,
                 context=environment_context,
                 ollama_available=self.ollama_ok,
-            )
+            ):
+                if event["type"] in {"status", "delta"} and event.get("text"):
+                    self.ui_events.put(("update", tid, event["text"]))
+                elif event["type"] == "done":
+                    final_result = event["result"]
+            if final_result is None:
+                raise RuntimeError("Aucune réponse reçue de l’orchestrateur.")
+            result = final_result
             if result["status"] == "ok" and result.get("code"):
                 code = result["code"]
                 path = save_code_to_file(code, f"code_{int(time.time())}.py")
                 reply = f"Code généré : {path}\n\n{code[:200]}{'...' if len(code) > 200 else ''}"
             else:
-                reply = result["response"]
-        except Exception as e:
-            reply = f"Erreur : {str(e)}"
-        
-        self.messages = [m for m in self.messages if m.msg_id != tid]
-        self.messages.append(Msg(reply, is_user=False, msg_id=f"resp_{time.time()}"))
-        self.conv.add_message("assistant", reply, {})
-        
-        w, h = self.screen.get_size()
-        self.settings.set("window_width", w)
-        self.settings.set("window_height", h)
-        
-        self.voice.speak(reply[:150], add_personality=True)
+                reply = result.get("response", "")
+            attachments = result.get("attachments") or []
+            attachment = attachments[0] if attachments else None
+        except Exception as error:
+            reply = f"Erreur : {error}"
+            attachment = None
+        self.ui_events.put(("response", tid, reply, attachment))
+        try:
+            with self.voice_lock:
+                self.voice.speak(reply[:150], add_personality=True)
+        except Exception:
+            pass
+
+    def _process_events(self):
+        while True:
+            try:
+                event = self.ui_events.get_nowait()
+            except queue.Empty:
+                break
+            if event[0] == "update":
+                _, tid, text = event
+                for message in self.messages:
+                    if message.msg_id == tid:
+                        message.set_text(text)
+            elif event[0] == "response":
+                _, tid, reply, attachment = event
+                self.messages = [message for message in self.messages if message.msg_id != tid]
+                self.messages.append(
+                    Msg(reply, is_user=False, msg_id=f"resp_{time.time()}_{len(self.messages)}", attachment=attachment)
+                )
+                metadata = {"attachment": attachment} if attachment else {}
+                self.conv.add_message("assistant", reply, metadata)
+                w, h = self.screen.get_size()
+                self.settings.set("window_width", w)
+                self.settings.set("window_height", h)
+                self.auto_scroll = True
     
     def draw_header(self):
         theme = self.theme
@@ -372,19 +469,7 @@ class HarmonieApp:
             Draw.scrollbar(self.screen, self.scrollbar_rect, theme, self.scroll_offset, total_height, visible_height)
     
     def _estimate_height(self, msg, max_w):
-        words = msg.text.split(' ')
-        lines = 1
-        current_width = 0
-        font = msg.font
-        for word in words:
-            test_width = font.size(word)[0] + 5
-            if current_width + test_width > max_w - 60:
-                lines += 1
-                current_width = test_width
-            else:
-                current_width += test_width
-        lh = font.get_height() + 2
-        return lines * lh + 24 + 15
+        return message_text_height(msg.text, msg.font, max_w - 60) + media_height(msg.attachment, max_w - 24)
     
     def draw_input(self):
         theme = self.theme
@@ -412,7 +497,7 @@ class HarmonieApp:
         theme = self.theme
         ollama = "En ligne" if self.ollama_ok else "Hors ligne"
         model = "Modèle local" if theme.name == "A" else "Connecté"
-        text = f"Harmonie  |  {ollama}  •  {model}  |  {len(self.messages)} message{'s' if len(self.messages) > 1 else ''}"
+        text = self.status_message or f"Harmonie  |  {ollama}  •  {model}  |  {len(self.messages)} message{'s' if len(self.messages) > 1 else ''}"
         f = Fonts.get(11)
         ts = f.render(text, True, theme.TEXT_DIM)
         self.screen.blit(ts, (self.status.x + 5, self.status.centery - 7))
@@ -451,6 +536,13 @@ class HarmonieApp:
                     self.scroll_offset = int((rel_y / self.scrollbar_rect.height) * max_scroll)
             
             for msg in self.messages:
+                attachment = msg.check_media(pos)
+                if attachment:
+                    try:
+                        webbrowser.open(media_uri(attachment))
+                    except ValueError as error:
+                        self.status_message = str(error)
+                    break
                 link = msg.check_link(pos)
                 if link:
                     webbrowser.open(link)
@@ -485,7 +577,8 @@ class HarmonieApp:
                 if event.type == pygame.QUIT:
                     self.running = False
                 self.handle_input(event)
-            
+
+            self._process_events()
             if int(self.t) % 30 == 0:
                 self.ollama_ok = healthcheck().get("status") == "ok"
             

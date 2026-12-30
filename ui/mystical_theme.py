@@ -195,28 +195,24 @@ class Draw:
             pygame.draw.rect(surface, theme.BORDER, rect, 1, border_radius=theme.RADIUS)
     
     @staticmethod
-    def message(surface, x, y, text, is_user, theme, font, max_w=500, icon_surfaces=None):
+    def message(surface, x, y, text, is_user, theme, font, max_w=500, icon_surfaces=None, attachment=None, media_rects=None):
         """Message avec bulle — Harmonie a DROITE, utilisateur a GAUCHE
         Utilise les icônes PNG pour les avatars"""
-        words = text.split(' ')
-        lines, current = [], []
-        for word in words:
-            test = ' '.join(current + [word])
-            if font.size(test)[0] > max_w - 60:
-                if current:
-                    lines.append(' '.join(current))
-                    current = [word]
-                else:
-                    lines.append(word)
-            else:
-                current.append(word)
-        if current:
-            lines.append(' '.join(current))
+        from ui.media import draw_media, media_dimensions, media_height
+        from ui.text_layout import wrap_text
+
+        lines = wrap_text(text, font, max_w - 60)
         
         lh = font.get_height() + 2
         pad = 12
-        bw = min(max_w, max(font.size(l)[0] for l in lines) + 2*pad + 40)
+        media_width = 0
+        if attachment:
+            media_width, _ = media_dimensions(attachment, max_w - 2 * pad)
+        text_width = max(font.size(line)[0] for line in lines) + 2 * pad + 40
+        bw = min(max_w, max(text_width, media_width + 2 * pad if attachment else 0))
         bh = len(lines) * lh + 2 * pad
+        if attachment:
+            bh += media_height(attachment, bw - 2 * pad)
         
         av_size = 36
         if is_user:
@@ -287,6 +283,10 @@ class Draw:
             ls = font.render(line, True, tc)
             surface.blit(ls, (bx + pad, ty))
             ty += lh
+        if attachment:
+            media_rect = draw_media(surface, attachment, bx + pad, ty, theme, bw - 2 * pad)
+            if media_rects is not None:
+                media_rects.append((media_rect, attachment))
         
         return bh + 15
     

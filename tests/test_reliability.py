@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT))
 from harmonie_connectors.ollama_client import healthcheck, close as close_ollama
 from harmonie_core.orchestrator import Orchestrator
 from harmonie_core.reliability import evaluate_response
+from harmonie_core.reporting import open_report_in_notepad
 
 TARGET_RELIABILITY = 100.0
 
@@ -208,6 +209,8 @@ def run_reliability_test():
         print("⚠️ Des cas ont été ignorés : la fiabilité globale n'est pas validée.")
     print(f"Rapport: {text_report}")
     print(f"JSON: {json_report}")
+    command = open_report_in_notepad(text_report)
+    print(f"Bloc-notes PowerShell: {command}")
     close_ollama()
     return report_data
 

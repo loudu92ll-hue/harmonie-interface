@@ -2,7 +2,10 @@
 Harmonie - Module de voix évolutive
 TTS avec nuances, jeux, personnalité non-robotique
 """
-import pyttsx3
+try:
+    import pyttsx3
+except ImportError:
+    pyttsx3 = None
 import random
 import re
 
@@ -99,10 +102,11 @@ class HarmonieVoice:
     """Synthèse vocale avec profils et personnalité"""
     
     def __init__(self):
-        self.engine = pyttsx3.init()
+        self.engine = pyttsx3.init() if pyttsx3 is not None else None
         self.current_profile = "chaleureuse"
         self.available_voices = []
-        self._load_voices()
+        if self.engine is not None:
+            self._load_voices()
     
     def _load_voices(self):
         """Charge les voix disponibles"""
@@ -120,12 +124,16 @@ class HarmonieVoice:
         """Change le profil de voix"""
         if profile_name in VOICE_PROFILES:
             self.current_profile = profile_name
+            if self.engine is None:
+                return
             profile = VOICE_PROFILES[profile_name]
             self.engine.setProperty('rate', profile["rate"])
             self.engine.setProperty('volume', profile["volume"])
     
     def speak(self, text: str, add_personality: bool = True, context: str = "neutral"):
         """Parle avec personnalité optionnelle"""
+        if self.engine is None:
+            return
         if add_personality:
             text = VoiceModulator.add_personality(text, context)
             text = VoiceModulator.add_filler_words(text, probability=0.2)
@@ -143,6 +151,8 @@ class HarmonieVoice:
     
     def speak_list(self, voices_and_texts):
         """Parle une liste de (voice_id, text) en séquence"""
+        if self.engine is None:
+            return
         original_voice = self.engine.getProperty('voice')
         for voice_id, text in voices_and_texts:
             self.engine.setProperty('voice', voice_id)
