@@ -1,0 +1,74 @@
+name: Harmonie tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SDL_VIDEODRIVER: dummy
+  PYGAME_HIDE_SUPPORT_PROMPT: 1
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pygame==2.6.1 pillow httpx
+
+      - name: Compile Python sources
+        run: python -m compileall -q harmonie_core harmonie_connectors ui harmonie_app.py tests
+
+      - name: Run unit tests
+        run: |
+          python tests/test_core_optimizations.py
+          python tests/test_orchestrator.py
+          python tests/test_code_guard.py
+          python tests/test_ui_layout.py
+          python tests/test_extended.py
+          python tests/test_media_ui.py
+          python tests/test_stress.py
+          python tests/test_profiles.py
+          python tests/test_multimodal_reasoning.py
+          python tests/test_scenarios.py
+
+      - name: Run reliability benchmark
+        run: python tests/test_reliability.py
+
+      - name: Run general capabilities benchmark
+        run: python tests/test_capabilities.py
+
+      - name: Run 50-profile simulation
+        run: python tests/profile_simulation.py
+
+      - name: Run advanced scenarios
+        run: python tests/scenario_suite.py
+
+      - name: Run concurrent stress test
+        run: python tests/test_stress.py --report
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harmonie-test-reports
+          path: |
+            reliability_report.*
+            profile_report.*
+            scenario_report.*
+            stress_report.json
+            test_report.txt
+            test_results.json
+          if-no-files-found: warn
