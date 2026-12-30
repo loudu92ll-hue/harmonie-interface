@@ -6,10 +6,10 @@ import tempfile
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Optional
-from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -26,6 +26,39 @@ from harmonie_core.reporting import open_report_in_notepad
 from harmonie_core.structured_output import parse_markdown, validate_response_payload
 from harmonie_core.vector_memory import LocalVectorMemory
 from harmonie_core.voice_modulator import HarmonieVoice
+import harmonie_core.reporting as reporting_module
+import harmonie_core.voice_modulator as voice_modulator_module
+
+
+@contextmanager
+def replace_attribute(target, name, value):
+    original = getattr(target, name)
+    setattr(target, name, value)
+    try:
+        yield
+    finally:
+        setattr(target, name, original)
+
+
+@contextmanager
+def replace_env(name, value):
+    original = os.environ.get(name)
+    os.environ[name] = value
+    try:
+        yield
+    finally:
+        if original is None:
+            os.environ.pop(name, None)
+        else:
+            os.environ[name] = original
+
+
+class FakeRun:
+    def __init__(self):
+        self.called = False
+
+    def __call__(self, *args, **kwargs):
+        self.called = True
 
 
 @dataclass(frozen=True)
@@ -196,7 +229,7 @@ def direct_result(case, directory):
         except ValueError:
             return {"valid": True}
     if mechanic == "comfy_missing":
-        with patch.dict(os.environ, {"HARMONIE_COMFY_CHECKPOINT": ""}):
+        with replace_env("HARMONIE_COMFY_CHECKPOINT", ""):
             return ComfyUIClient(checkpoint="").generate(case.question)
     if mechanic in {"security_media", "security_media_invalid"}:
         if mechanic == "security_media":
@@ -211,16 +244,17 @@ def direct_result(case, directory):
     if mechanic == "code_guard":
         return validate_python_code(case.model_response)
     if mechanic == "voice":
-        with patch("harmonie_core.voice_modulator.pyttsx3", None):
+        with replace_attribute(voice_modulator_module, "pyttsx3", None):
             voice = HarmonieVoice()
             voice.speak("Test sans moteur vocal")
         return {"valid": True}
     if mechanic == "reporting":
         report = directory / "rapport.txt"
         report.write_text("rapport", encoding="utf-8")
-        with patch("harmonie_core.reporting.platform.system", return_value="Windows"), patch(
-            "harmonie_core.reporting.subprocess.run"
-        ) as run:
+        run = FakeRun()
+        with replace_attribute(reporting_module.platform, "system", lambda: "Windows"), replace_attribute(
+            reporting_module.subprocess, "run", run
+        ):
             command = open_report_in_notepad(report)
         return {"valid": run.called and "notepad.exe" in command}
     if mechanic == "concurrency":
@@ -230,7 +264,7 @@ def direct_result(case, directory):
             time.sleep(0.02)
             return {"status": "ok", "response": prompt, "total_tokens": 1}
 
-        with patch.object(orchestrator_module, "generate", side_effect=fake_generate):
+        with replace_attribute(orchestrator_module, "generate", fake_generate):
             with ThreadPoolExecutor(max_workers=2) as executor:
                 futures = [
                     executor.submit(orchestrator.answer, "Dis bonjour requête A"),
@@ -305,11 +339,11 @@ def run_case(case, live=False, ollama_available=None):
             else:
                 result = orchestrator.answer(case.question, context=context, ollama_available=ollama_available)
         else:
-            with patch.object(orchestrator_module, "generate", side_effect=lambda *args, **kwargs: model_result(case)), patch.object(
-                orchestrator_module, "generate_complex", side_effect=lambda *args, **kwargs: model_result(case)
+            with replace_attribute(orchestrator_module, "generate", lambda *args, **kwargs: model_result(case)), replace_attribute(
+                orchestrator_module, "generate_complex", lambda *args, **kwargs: model_result(case)
             ):
                 if case.mechanic in {"stream", "markdown"}:
-                    with patch.object(orchestrator_module, "generate_stream", side_effect=lambda *args, **kwargs: stream_events(case)):
+                    with replace_attribute(orchestrator_module, "generate_stream", lambda *args, **kwargs: stream_events(case)):
                         events = list(orchestrator.answer_stream(case.question, context=context, ollama_available=True))
                     result = next((event["result"] for event in reversed(events) if event["type"] == "done"), {"status": "error", "response": "Flux absent"})
                 else:
