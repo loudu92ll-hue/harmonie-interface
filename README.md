@@ -104,6 +104,14 @@ powershell -File tests/run_profile_simulation.ps1 -Live
 
 Les fichiers `profile_report.txt` et `profile_report.json` sont générés à la racine. Le rapport texte s’ouvre automatiquement dans Notepad sous Windows et sa commande PowerShell est affichée pour un copier-coller.
 
+Pour comparer exactement les mêmes 50 cas avec le backend réel sur ton PC, avec Ollama démarré et Python fonctionnel :
+
+```powershell
+powershell -File tests/run_profile_simulation.ps1 -Live
+```
+
+Le rapport réel inclut l’état Ollama, les durées, les réponses complètes, les pièces jointes, les priors, les sources GraphRAG et la validation des plans. Il s’ouvre automatiquement dans Notepad à la fin du test.
+
 ## Scénario perception + logique
 
 `tests/test_multimodal_reasoning.py` couvre un schéma technique, la récupération GraphRAG locale, l’ajustement des priors, la génération d’un plan JSON et sa validation. Le validateur Outlines est enfichable ; sans bibliothèque Outlines, le repli est le schéma strict local `action_plan.py`. Les tests du sandbox utilisent une perception et une génération factices ; un test réel nécessite un modèle de vision Ollama et un modèle de génération disponible.

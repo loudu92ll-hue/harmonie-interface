@@ -242,7 +242,7 @@ def direct_result(case, directory):
     raise ValueError(f"Mécanique directe inconnue : {mechanic}")
 
 
-def run_case(case, live=False):
+def run_case(case, live=False, ollama_available=None):
     with tempfile.TemporaryDirectory() as temporary:
         directory = Path(temporary)
         image_path = directory / "image.png"
@@ -282,7 +282,11 @@ def run_case(case, live=False):
         if case.mechanic == "vision_missing":
             media_engine.vision_analyzer = None
         orchestrator = Orchestrator(memory=memory, media_engine=media_engine)
-        ollama_available = healthcheck().get("status") == "ok" if live else "Ollama" not in case.question
+        if live:
+            if ollama_available is None:
+                ollama_available = healthcheck().get("status") == "ok"
+        else:
+            ollama_available = "Ollama" not in case.question
         context = {
             "os": "TestOS",
             "ollama": ollama_available,
@@ -364,10 +368,13 @@ def evaluate(case, result):
 
 def run_simulation(live=False):
     started = time.time()
+    health = healthcheck() if live else {"status": "not_checked"}
+    ollama_available = health.get("status") == "ok" if live else None
     results = []
     for case in CASES:
+        case_started = time.time()
         try:
-            result = run_case(case, live=live)
+            result = run_case(case, live=live, ollama_available=ollama_available)
             errors = evaluate(case, result)
         except Exception as error:
             result = {"status": "error", "response": str(error)}
@@ -387,7 +394,21 @@ def run_simulation(live=False):
                 "result": {
                     "status": result.get("status"),
                     "solver": result.get("solver"),
-                    "response": result.get("response", "")[:240],
+                    "response": result.get("response", ""),
+                },
+                "details": {
+                    "duration_s": round(time.time() - case_started, 3),
+                    "attachments": result.get("attachments", []),
+                    "schema_valid": result.get("schema_valid"),
+                    "memory_id": result.get("memory_id"),
+                    "memory_passed": result.get("memory_passed"),
+                    "markdown_table": result.get("markdown_table"),
+                    "priors": result.get("priors"),
+                    "graph_sources": result.get("graph_sources"),
+                    "validation": result.get("validation"),
+                    "plan": result.get("plan"),
+                    "action": result.get("action"),
+                    "error": result.get("error"),
                 },
             }
         )
@@ -396,6 +417,8 @@ def run_simulation(live=False):
     passed = sum(result["status"] == "passed" for result in results)
     return {
         "mode": "live" if live else "mock",
+        "backend": "real" if live else "mock",
+        "health": health,
         "profiles_fictifs": True,
         "total": len(results),
         "integration_total": len(integration),
@@ -414,23 +437,41 @@ def write_reports(report):
     json_path = ROOT / "profile_report.json"
     text_path = ROOT / "profile_report.txt"
     json_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    health = report.get("health", {})
+    title = "RAPPORT DE TEST RÉEL HARMONIE — 50 CAS" if report["mode"] == "live" else "RAPPORT DE SIMULATION DES 50 PROFILS HARMONIE"
     lines = [
-        "RAPPORT DE SIMULATION DES 50 PROFILS HARMONIE",
-        f"Mode: {report['mode']} | Profils fictifs: {report['profiles_fictifs']}",
+        title,
+        f"Backend: {report.get('backend', report['mode'])} | Ollama: {health.get('status', 'inconnu')} | Modèles: {health.get('models', '?')}",
         f"Total: {report['total']} | Réussis: {report['passed']} | Échecs: {report['failed']} | Réussite: {report['success_rate']}%",
         f"Intégration: {report['integration_passed']}/{report['integration_total']} | Général: {report['general_passed']}/{report['general_total']}",
-        f"Temps: {report['elapsed_s']}s",
+        f"Temps total: {report['elapsed_s']}s",
         "",
     ]
     for result in report["results"]:
+        details = result.get("details", {})
         lines.append(
             f"{result['profile_id']} | {result['nationality']} | {result['age']} ans | {result['gender']} | "
             f"{result['psychology']} | {result['mechanic']} | {result['status'].upper()}"
         )
         lines.append(f"  Question: {result['question']}")
+        lines.append(
+            f"  Durée: {details.get('duration_s')}s | Solver: {result['result'].get('solver')} | "
+            f"Schema valid: {details.get('schema_valid')}"
+        )
         if result["errors"]:
             lines.append(f"  Erreurs: {'; '.join(result['errors'])}")
+        if details.get("priors"):
+            lines.append(f"  Priors: {json.dumps(details['priors'], ensure_ascii=False)}")
+        if details.get("graph_sources"):
+            lines.append(f"  Sources GraphRAG: {details['graph_sources']}")
+        if details.get("attachments"):
+            lines.append(f"  Pièces jointes: {json.dumps(details['attachments'], ensure_ascii=False)}")
+        if details.get("validation"):
+            lines.append(f"  Validation: {json.dumps(details['validation'], ensure_ascii=False)}")
+        if details.get("plan"):
+            lines.append(f"  Plan: {json.dumps(details['plan'], ensure_ascii=False)}")
         lines.append(f"  Réponse: {result['result']['response']}")
+        lines.append("")
     text_path.write_text("\n".join(lines), encoding="utf-8")
     command = open_report_in_notepad(text_path)
     print(f"Rapport texte: {text_path}")
