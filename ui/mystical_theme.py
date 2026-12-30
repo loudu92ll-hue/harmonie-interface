@@ -157,7 +157,7 @@ class Draw:
     
     @staticmethod
     def message(surface, x, y, text, is_user, theme, font, max_w=500):
-        """Message avec bulle arrondie"""
+        """Message avec bulle arrondie — Harmonie à DROITE, utilisateur à GAUCHE"""
         # Wrapper
         words = text.split(' ')
         lines, current = [], []
@@ -180,25 +180,37 @@ class Draw:
         bw = min(max_w, max(font.size(l)[0] for l in lines) + 2*pad + 40)
         bh = len(lines) * lh + 2 * pad
         
-        # Position
+        # Position INVERSÉE : Harmonie à DROITE, utilisateur à GAUCHE
         av_size = 32
         if is_user:
-            bx = x - bw
-            ax = x - bw - av_size - 10
+            # Utilisateur : à GAUCHE
+            bx = x
+            ax = x - av_size - 10
         else:
-            bx = x + av_size + 10
-            ax = x
+            # Harmonie : à DROITE
+            bx = x - bw
+            ax = x - av_size - 10
         
         # Avatar
         ac = (ax + av_size//2, y + av_size//2)
-        ac_color = theme.AVATAR_U if is_user else theme.AVATAR_H
+        if is_user:
+            # Utilisateur : couronne emoji (sera remplacé par image)
+            ac_color = theme.AVATAR_U
+        else:
+            # Harmonie : lama emoji (sera remplacé par image)
+            ac_color = theme.AVATAR_H
         pygame.draw.circle(surface, ac_color, ac, av_size//2)
+        
+        # Lettre dans l'avatar (fallback)
         id_font = Fonts.get(14, bold=True)
-        id_char = "U" if is_user else "H"
+        if is_user:
+            id_char = "👑"  # Couronne pour l'utilisateur
+        else:
+            id_char = "🦙"  # Lama pour Harmonie
         id_surf = id_font.render(id_char, True, (255,255,255))
         surface.blit(id_surf, id_surf.get_rect(center=ac))
         
-        # Point en ligne (thème A seulement)
+        # Point en ligne (thème A seulement, pour Harmonie)
         if not is_user and theme.name == "A":
             pygame.draw.circle(surface, theme.ONLINE, (ac[0]+10, ac[1]+10), 4)
         
@@ -206,17 +218,27 @@ class Draw:
         bubble_rect = pygame.Rect(bx, y, bw, bh)
         if theme.name == "A":
             bs = pygame.Surface((bw, bh), pygame.SRCALPHA)
-            pygame.draw.rect(bs, (50, 50, 65, 200), bs.get_rect(), border_radius=theme.RADIUS_BUBBLE)
+            if is_user:
+                # Bulle utilisateur : dorée
+                pygame.draw.rect(bs, (80, 70, 40, 200), bs.get_rect(), border_radius=theme.RADIUS_BUBBLE)
+                tc = (255, 215, 100)  # Texte doré
+            else:
+                # Bulle Harmonie : grise
+                pygame.draw.rect(bs, (50, 50, 65, 200), bs.get_rect(), border_radius=theme.RADIUS_BUBBLE)
+                tc = theme.TEXT
             surface.blit(bs, (bx, y))
-            tc = theme.TEXT
         else:
             # Ombre
             sh = pygame.Surface((bw, bh), pygame.SRCALPHA)
             pygame.draw.rect(sh, (0,0,0,30), sh.get_rect(), border_radius=theme.RADIUS_BUBBLE)
             surface.blit(sh, (bx+2, y+2))
-            pygame.draw.rect(surface, (255,255,255), bubble_rect, border_radius=theme.RADIUS_BUBBLE)
+            if is_user:
+                pygame.draw.rect(surface, (255, 250, 230), bubble_rect, border_radius=theme.RADIUS_BUBBLE)  # Fond doré clair
+                tc = (180, 140, 50)  # Texte doré foncé
+            else:
+                pygame.draw.rect(surface, (255,255,255), bubble_rect, border_radius=theme.RADIUS_BUBBLE)
+                tc = theme.TEXT
             pygame.draw.rect(surface, theme.BORDER, bubble_rect, 1, border_radius=theme.RADIUS_BUBBLE)
-            tc = theme.TEXT
         
         # Texte
         ty = y + pad
