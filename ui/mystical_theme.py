@@ -64,26 +64,51 @@ class OrnateDrawer:
     """Dessine les éléments ornés sophistiqués du thème fantasy"""
     
     @staticmethod
-    def draw_gradient_rect(surface, rect, color1, color2, direction="vertical"):
-        """Dessine un rectangle avec dégradé"""
-        if direction == "vertical":
-            for y in range(rect.height):
-                ratio = y / max(1, rect.height - 1)
-                r = int(color1[0] + ratio * (color2[0] - color1[0]))
-                g = int(color1[1] + ratio * (color2[1] - color1[1]))
-                b = int(color1[2] + ratio * (color2[2] - color1[2]))
-                pygame.draw.line(surface, (r, g, b), 
-                               (rect.x, rect.y + y), 
-                               (rect.right, rect.y + y))
-        else:  # horizontal
-            for x in range(rect.width):
-                ratio = x / max(1, rect.width - 1)
-                r = int(color1[0] + ratio * (color2[0] - color1[0]))
-                g = int(color1[1] + ratio * (color2[1] - color1[1]))
-                b = int(color1[2] + ratio * (color2[2] - color1[2]))
-                pygame.draw.line(surface, (r, g, b), 
-                               (rect.x + x, rect.y), 
-                               (rect.x + x, rect.bottom))
+    def draw_gradient_rect(surface, rect, color1, color2, direction="vertical", border_radius=0):
+        """Dessine un rectangle avec dégradé, supporte les coins arrondis"""
+        if border_radius > 0:
+            # Dessiner sur une surface temporaire avec mask pour coins arrondis
+            temp_surface = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
+            if direction == "vertical":
+                for y in range(rect.height):
+                    ratio = y / max(1, rect.height - 1)
+                    r = int(color1[0] + ratio * (color2[0] - color1[0]))
+                    g = int(color1[1] + ratio * (color2[1] - color1[1]))
+                    b = int(color1[2] + ratio * (color2[2] - color1[2]))
+                    pygame.draw.line(temp_surface, (r, g, b), (0, y), (rect.width, y))
+            else:
+                for x in range(rect.width):
+                    ratio = x / max(1, rect.width - 1)
+                    r = int(color1[0] + ratio * (color2[0] - color1[0]))
+                    g = int(color1[1] + ratio * (color2[1] - color1[1]))
+                    b = int(color1[2] + ratio * (color2[2] - color1[2]))
+                    pygame.draw.line(temp_surface, (r, g, b), (x, 0), (x, rect.height))
+            
+            # Mask pour coins arrondis
+            mask = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
+            pygame.draw.rect(mask, (255, 255, 255, 255), mask.get_rect(), border_radius=border_radius)
+            temp_surface.blit(mask, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+            
+            surface.blit(temp_surface, (rect.x, rect.y))
+        else:
+            if direction == "vertical":
+                for y in range(rect.height):
+                    ratio = y / max(1, rect.height - 1)
+                    r = int(color1[0] + ratio * (color2[0] - color1[0]))
+                    g = int(color1[1] + ratio * (color2[1] - color1[1]))
+                    b = int(color1[2] + ratio * (color2[2] - color1[2]))
+                    pygame.draw.line(surface, (r, g, b), 
+                                   (rect.x, rect.y + y), 
+                                   (rect.right, rect.y + y))
+            else:  # horizontal
+                for x in range(rect.width):
+                    ratio = x / max(1, rect.width - 1)
+                    r = int(color1[0] + ratio * (color2[0] - color1[0]))
+                    g = int(color1[1] + ratio * (color2[1] - color1[1]))
+                    b = int(color1[2] + ratio * (color2[2] - color1[2]))
+                    pygame.draw.line(surface, (r, g, b), 
+                                   (rect.x + x, rect.y), 
+                                   (rect.x + x, rect.bottom))
     
     @staticmethod
     def draw_shadow(surface, rect, offset=4, alpha=100, border_radius=0):
@@ -186,17 +211,15 @@ class OrnateDrawer:
         # Ombre
         OrnateDrawer.draw_shadow(surface, rect, offset=2, alpha=60, border_radius=6)
         
-        # Fond avec dégradé
-        OrnateDrawer.draw_gradient_rect(surface, rect, bg_color, tuple(c // 2 for c in bg_color), "vertical")
-        pygame.draw.rect(surface, rect, border_radius=6)
+        # Fond avec dégradé (coins arrondis)
+        OrnateDrawer.draw_gradient_rect(surface, rect, bg_color, tuple(c // 2 for c in bg_color), "vertical", border_radius=6)
         
         # Remplissage avec dégradé
         if max_value > 0:
             fill_width = int((rect.width - 4) * (value / max_value))
             if fill_width > 0:
                 fill_rect = pygame.Rect(rect.x + 2, rect.y + 2, fill_width, rect.height - 4)
-                OrnateDrawer.draw_gradient_rect(surface, fill_rect, bar_color_light, bar_color, "horizontal")
-                pygame.draw.rect(surface, fill_rect, border_radius=4)
+                OrnateDrawer.draw_gradient_rect(surface, fill_rect, bar_color_light, bar_color, "horizontal", border_radius=4)
                 
                 # Effet de brillance en haut
                 highlight_rect = pygame.Rect(rect.x + 2, rect.y + 2, fill_width, 6)
@@ -233,9 +256,8 @@ class OrnateDrawer:
         # Ombre
         OrnateDrawer.draw_shadow(surface, rect, offset=3, alpha=80, border_radius=10)
         
-        # Fond avec dégradé
-        OrnateDrawer.draw_gradient_rect(surface, rect, bg1, bg2, "vertical")
-        pygame.draw.rect(surface, rect, border_radius=10)
+        # Fond avec dégradé (coins arrondis)
+        OrnateDrawer.draw_gradient_rect(surface, rect, bg1, bg2, "vertical", border_radius=10)
         
         # Bordure ornée
         OrnateDrawer.draw_ornate_border_v2(surface, rect, Colors.MYSTIC_GOLD, 2)
@@ -263,9 +285,8 @@ class OrnateDrawer:
         # Ombre
         OrnateDrawer.draw_shadow(surface, rect, offset=4, alpha=100, border_radius=15)
         
-        # Fond avec dégradé
-        OrnateDrawer.draw_gradient_rect(surface, rect, bubble_color1, bubble_color2, "vertical")
-        pygame.draw.rect(surface, rect, border_radius=15)
+        # Fond avec dégradé (coins arrondis)
+        OrnateDrawer.draw_gradient_rect(surface, rect, bubble_color1, bubble_color2, "vertical", border_radius=15)
         
         # Bordure ornée
         OrnateDrawer.draw_ornate_border_v2(surface, rect, border_color, 2)
