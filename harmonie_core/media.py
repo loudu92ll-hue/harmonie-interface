@@ -51,10 +51,11 @@ def media_uri(attachment: Dict[str, Any]) -> str:
 class MediaEngine:
     """Route les demandes multimédias vers des adaptations locales optionnelles."""
 
-    def __init__(self, image_generator=None, web_search=None, vision_analyzer=None):
+    def __init__(self, image_generator=None, web_search=None, vision_analyzer=None, reasoner=None):
         self.image_generator = image_generator
         self.web_search = web_search
         self.vision_analyzer = vision_analyzer
+        self.reasoner = reasoner
 
     @staticmethod
     def _result(status: str, response: str, solver: str, attachments=None, **extra):
@@ -95,6 +96,11 @@ class MediaEngine:
                     "Quelle image locale veux-tu que j’analyse ?",
                     "media_vision",
                 )
+            if self.reasoner is not None:
+                try:
+                    return self.reasoner.analyze(path, question, context)
+                except Exception as error:
+                    return self._result("error", f"Analyse multimodale impossible : {error}", "multimodal_reasoner")
             if self.vision_analyzer is None:
                 return self._result(
                     "skipped",

@@ -14,6 +14,7 @@ Harmonie est un assistant IA de bureau en français, construit avec Python et Py
 - Mémoire vectorielle locale persistante basée sur des empreintes lexicales, sans service externe.
 - Miniatures d’images et de vidéos dans l’historique, avec ouverture locale ou HTTP après clic.
 - Adaptateurs optionnels pour ComfyUI local, Wikimedia Commons et l’analyse d’images avec Ollama.
+- Pipeline multimodal : perception d’image, GraphRAG local, ajustement des priors et plan d’actions validé par schéma strict avec adaptateur Outlines enfichable.
 - Benchmark de fiabilité et test de charge de 200 questions avec 50 workers simultanés.
 
 ## Architecture
@@ -62,6 +63,7 @@ python tests/test_extended.py
 python tests/test_media_ui.py
 python tests/test_stress.py
 python tests/test_profiles.py
+python tests/test_multimodal_reasoning.py
 python tests/test_reliability.py
 ```
 
@@ -100,3 +102,7 @@ powershell -File tests/run_profile_simulation.ps1 -Live
 ```
 
 Les fichiers `profile_report.txt` et `profile_report.json` sont générés à la racine. Le rapport texte s’ouvre automatiquement dans Notepad sous Windows et sa commande PowerShell est affichée pour un copier-coller.
+
+## Scénario perception + logique
+
+`tests/test_multimodal_reasoning.py` couvre un schéma technique, la récupération GraphRAG locale, l’ajustement des priors, la génération d’un plan JSON et sa validation. Le validateur Outlines est enfichable ; sans bibliothèque Outlines, le repli est le schéma strict local `action_plan.py`. Les tests du sandbox utilisent une perception et une génération factices ; un test réel nécessite un modèle de vision Ollama et un modèle de génération disponible.

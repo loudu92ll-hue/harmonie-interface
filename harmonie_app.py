@@ -29,6 +29,7 @@ from harmonie_core.settings_manager import SettingsManager
 from harmonie_core.orchestrator import Orchestrator
 from harmonie_core.code_generator import save_code_to_file
 from harmonie_core.media import MediaEngine, media_uri
+from harmonie_core.multimodal_reasoner import MultimodalReasoner
 from harmonie_core.vector_memory import LocalVectorMemory
 
 MIN_W, MIN_H = 800, 600
@@ -194,12 +195,14 @@ class HarmonieApp:
         self.conv = ConversationManager()
         self.stt = SpeechToText()
         self.memory = LocalVectorMemory()
+        vision_analyzer = OllamaVisionAnalyzer()
         self.orchestrator = Orchestrator(
             memory=self.memory,
             media_engine=MediaEngine(
                 image_generator=ComfyUIClient(),
                 web_search=WebImageSearch(),
-                vision_analyzer=OllamaVisionAnalyzer(),
+                vision_analyzer=vision_analyzer,
+                reasoner=MultimodalReasoner(vision_analyzer=vision_analyzer),
             ),
         )
         self.ui_events = queue.Queue()

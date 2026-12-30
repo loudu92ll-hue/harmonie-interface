@@ -232,7 +232,7 @@ class Orchestrator:
             "uncertainty": board.uncertainty,
             "blackboard": board.snapshot(),
         }
-        for key in ("action", "error"):
+        for key in ("action", "error", "plan", "priors", "graph_sources", "perception", "validation"):
             if key in local_result:
                 result[key] = local_result[key]
         return result
