@@ -21,6 +21,9 @@ from harmonie_core.speech_to_text import SpeechToText
 from harmonie_core.settings_manager import SettingsManager
 from harmonie_core.reasoning_engine import ReasoningEngine
 from harmonie_core.math_engine import MathEngine
+from harmonie_core.logic_engine import LogicEngine
+from harmonie_core.environment_engine import EnvironmentEngine
+from harmonie_core.translation_engine import TranslationEngine
 from harmonie_core.code_generator import is_code_request, generate_code, save_code_to_file
 
 MIN_W, MIN_H = 800, 600
@@ -160,6 +163,9 @@ class HarmonieApp:
         self.stt = SpeechToText()
         self.reasoning = ReasoningEngine()
         self.math_engine = MathEngine()
+        self.logic_engine = LogicEngine()
+        self.environment_engine = EnvironmentEngine()
+        self.translation_engine = TranslationEngine()
         
         # Icônes PNG professionnelles
         self.icons = load_all_icons(size=64)
@@ -289,13 +295,25 @@ class HarmonieApp:
                 else:
                     reply = f"Erreur : {result.get('error')}"
             else:
-                math_result = self.math_engine.solve(user_text)
-                if math_result is not None:
-                    reply = math_result["response"]
+                environment_context = {
+                    "os": platform.system(),
+                    "ollama": self.ollama_ok,
+                    "tools": ["maths", "code", "voix"],
+                    "country": None,
+                }
+                local_results = [
+                    self.math_engine.solve(user_text),
+                    self.logic_engine.solve(user_text),
+                    self.environment_engine.solve(user_text, environment_context),
+                    self.translation_engine.solve(user_text),
+                ]
+                local_result = next((result for result in local_results if result is not None), None)
+                if local_result is not None:
+                    reply = local_result["response"]
                 else:
                     environment = (
-                        f"OS={platform.system()}; Ollama={'ok' if self.ollama_ok else 'indisponible'}; "
-                        "outils=maths,code,voix"
+                        f"OS={environment_context['os']}; "
+                        f"Ollama={'ok' if self.ollama_ok else 'indisponible'}; outils=maths,code,voix"
                     )
                     prompt = self.reasoning.get_enhanced_prompt(user_text, environment=environment)
                     result = generate(

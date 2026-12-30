@@ -8,6 +8,9 @@ sys.path.insert(0, str(ROOT))
 
 from harmonie_core.compression import compress_text, decompress_text, compression_stats
 from harmonie_core.math_engine import MathEngine
+from harmonie_core.logic_engine import LogicEngine
+from harmonie_core.environment_engine import EnvironmentEngine
+from harmonie_core.translation_engine import TranslationEngine
 from harmonie_core.reasoning_engine import ReasoningEngine
 from harmonie_core.reliability import evaluate_response
 import harmonie_connectors.ollama_client as ollama_client
@@ -40,6 +43,65 @@ class MathEngineTests(unittest.TestCase):
 
     def test_unsupported_question(self):
         self.assertIsNone(self.engine.solve("Quelle est la capitale du Japon ?"))
+
+
+class LogicEngineTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = LogicEngine()
+
+    def test_felix_syllogism(self):
+        result = self.engine.solve(
+            "Si tous les chats sont des mammifères et Felix est un chat, Felix est-il un mammifère ?"
+        )
+        self.assertIsNotNone(result)
+        self.assertTrue(result["valid"])
+        self.assertIn("Oui", result["response"])
+
+    def test_socrates_syllogism(self):
+        result = self.engine.solve(
+            "Si tous les humains sont mortels et Socrate est humain, Socrate est-il mortel ?"
+        )
+        self.assertIsNotNone(result)
+        self.assertTrue(result["valid"])
+
+    def test_unsupported_question(self):
+        self.assertIsNone(self.engine.solve("Quelle est la capitale de la France ?"))
+
+
+class EnvironmentEngineTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = EnvironmentEngine()
+        self.context = {"os": "Windows", "ollama": True, "tools": ["maths", "code", "voix"]}
+
+    def test_country_is_not_invented(self):
+        result = self.engine.solve("Dans quel pays te trouves-tu ?", self.context)
+        self.assertIn("Je ne sais pas", result["response"])
+
+    def test_tools_come_from_context(self):
+        result = self.engine.solve("Quels outils as-tu à ta disposition ?", self.context)
+        self.assertIn("maths", result["response"])
+        self.assertIn("voix", result["response"])
+
+    def test_ollama_status(self):
+        result = self.engine.solve("Es-tu connectée à Ollama ?", self.context)
+        self.assertIn("Oui", result["response"])
+
+
+class TranslationEngineTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = TranslationEngine()
+
+    def test_common_translations(self):
+        cases = [
+            ("Traduis 'bonjour' en japonais.", "konnichiwa"),
+            ("Comment dit-on 'merci' en espagnol ?", "gracias"),
+            ("Traduis 'chat' en arabe.", "قطة"),
+        ]
+        for question, expected in cases:
+            with self.subTest(question=question):
+                result = self.engine.solve(question)
+                self.assertIsNotNone(result)
+                self.assertIn(expected, result["response"])
 
 
 class CompressionTests(unittest.TestCase):
