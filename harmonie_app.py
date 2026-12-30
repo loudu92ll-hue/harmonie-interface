@@ -14,17 +14,13 @@ import os
 import platform
 from ui.mystical_theme import Fonts, Draw, ThemeA, ThemeB
 from ui.icons import load_all_icons
-from harmonie_connectors.ollama_client import generate, generate_complex, healthcheck, close as close_ollama
+from harmonie_connectors.ollama_client import healthcheck, close as close_ollama
 from harmonie_core.voice_modulator import HarmonieVoice
 from harmonie_core.conversation_manager import ConversationManager
 from harmonie_core.speech_to_text import SpeechToText
 from harmonie_core.settings_manager import SettingsManager
-from harmonie_core.reasoning_engine import ReasoningEngine
-from harmonie_core.math_engine import MathEngine
-from harmonie_core.logic_engine import LogicEngine
-from harmonie_core.environment_engine import EnvironmentEngine
-from harmonie_core.translation_engine import TranslationEngine
-from harmonie_core.code_generator import is_code_request, generate_code, save_code_to_file
+from harmonie_core.orchestrator import Orchestrator
+from harmonie_core.code_generator import save_code_to_file
 
 MIN_W, MIN_H = 800, 600
 FPS = 60
@@ -161,11 +157,7 @@ class HarmonieApp:
         self.voice.set_profile(self.settings.get("voice_profile", "chaleureuse"))
         self.conv = ConversationManager()
         self.stt = SpeechToText()
-        self.reasoning = ReasoningEngine()
-        self.math_engine = MathEngine()
-        self.logic_engine = LogicEngine()
-        self.environment_engine = EnvironmentEngine()
-        self.translation_engine = TranslationEngine()
+        self.orchestrator = Orchestrator()
         
         # Icônes PNG professionnelles
         self.icons = load_all_icons(size=64)
@@ -286,47 +278,23 @@ class HarmonieApp:
         self.messages.append(Msg("Je réfléchis...", is_user=False, msg_id=tid))
         
         try:
-            if is_code_request(user_text):
-                result = generate_code(user_text)
-                if result["status"] == "ok":
-                    code = result["code"]
-                    path = save_code_to_file(code, f"code_{int(time.time())}.py")
-                    reply = f"Code généré : {path}\n\n{code[:200]}{'...' if len(code) > 200 else ''}"
-                else:
-                    reply = f"Erreur : {result.get('error')}"
+            environment_context = {
+                "os": platform.system(),
+                "ollama": self.ollama_ok,
+                "tools": ["maths", "code", "voix"],
+                "country": None,
+            }
+            result = self.orchestrator.answer(
+                user_text,
+                context=environment_context,
+                ollama_available=self.ollama_ok,
+            )
+            if result["status"] == "ok" and result.get("code"):
+                code = result["code"]
+                path = save_code_to_file(code, f"code_{int(time.time())}.py")
+                reply = f"Code généré : {path}\n\n{code[:200]}{'...' if len(code) > 200 else ''}"
             else:
-                environment_context = {
-                    "os": platform.system(),
-                    "ollama": self.ollama_ok,
-                    "tools": ["maths", "code", "voix"],
-                    "country": None,
-                }
-                local_results = [
-                    self.math_engine.solve(user_text),
-                    self.logic_engine.solve(user_text),
-                    self.environment_engine.solve(user_text, environment_context),
-                    self.translation_engine.solve(user_text),
-                ]
-                local_result = next((result for result in local_results if result is not None), None)
-                if local_result is not None:
-                    reply = local_result["response"]
-                else:
-                    environment = (
-                        f"OS={environment_context['os']}; "
-                        f"Ollama={'ok' if self.ollama_ok else 'indisponible'}; outils=maths,code,voix"
-                    )
-                    prompt = self.reasoning.get_enhanced_prompt(user_text, environment=environment)
-                    generate_func = (
-                        generate_complex
-                        if self.reasoning.requires_complex_model(user_text)
-                        else generate
-                    )
-                    result = generate_func(
-                        prompt,
-                        system=self.reasoning.system_prompt,
-                        max_tokens=self.reasoning.get_token_budget(user_text),
-                    )
-                    reply = result["response"] if result["status"] == "ok" else f"Erreur : {result.get('error')}"
+                reply = result["response"]
         except Exception as e:
             reply = f"Erreur : {str(e)}"
         

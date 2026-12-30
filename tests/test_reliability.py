@@ -9,13 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from harmonie_connectors.ollama_client import generate, generate_complex, healthcheck, close as close_ollama
-from harmonie_core.code_generator import generate_code, is_code_request
-from harmonie_core.math_engine import MathEngine
-from harmonie_core.logic_engine import LogicEngine
-from harmonie_core.environment_engine import EnvironmentEngine
-from harmonie_core.translation_engine import TranslationEngine
-from harmonie_core.reasoning_engine import ReasoningEngine
+from harmonie_connectors.ollama_client import healthcheck, close as close_ollama
+from harmonie_core.orchestrator import Orchestrator
 from harmonie_core.reliability import evaluate_response
 
 TARGET_RELIABILITY = 100.0
@@ -94,63 +89,6 @@ CASES = [
 ]
 
 
-def answer_question(
-    question,
-    reasoning,
-    math_engine,
-    logic_engine,
-    environment_engine,
-    translation_engine,
-    context,
-    ollama_available,
-):
-    if is_code_request(question):
-        if not ollama_available:
-            return {"status": "skipped", "response": "", "solver": "code", "total_tokens": None}
-        result = generate_code(question)
-        return {
-            "status": result["status"],
-            "response": result.get("code", result.get("error", "")),
-            "solver": "code",
-            "total_tokens": result.get("total_tokens"),
-        }
-
-    local_results = [
-        math_engine.solve(question),
-        logic_engine.solve(question),
-        environment_engine.solve(question, context),
-        translation_engine.solve(question),
-    ]
-    local_result = next((result for result in local_results if result is not None), None)
-    if local_result is not None:
-        return {
-            "status": "ok",
-            "response": local_result["response"],
-            "solver": local_result.get("method", "local"),
-            "total_tokens": 0,
-        }
-
-    if not ollama_available:
-        return {"status": "skipped", "response": "", "solver": "ollama", "total_tokens": None}
-    environment = (
-        f"OS={context.get('os')}; Ollama={'ok' if ollama_available else 'indisponible'}; "
-        "outils=maths,code,voix"
-    )
-    prompt = reasoning.get_enhanced_prompt(question, environment=environment)
-    generate_func = generate_complex if reasoning.requires_complex_model(question) else generate
-    result = generate_func(
-        prompt,
-        system=reasoning.system_prompt,
-        max_tokens=reasoning.get_token_budget(question),
-    )
-    return {
-        "status": result["status"],
-        "response": result.get("response", result.get("error", "")),
-        "solver": "ollama",
-        "total_tokens": result.get("total_tokens"),
-    }
-
-
 def run_reliability_test():
     health = healthcheck()
     ollama_available = health["status"] == "ok"
@@ -160,25 +98,16 @@ def run_reliability_test():
         "tools": ["maths", "code", "voix"],
         "country": None,
     }
-    reasoning = ReasoningEngine()
-    math_engine = MathEngine()
-    logic_engine = LogicEngine()
-    environment_engine = EnvironmentEngine()
-    translation_engine = TranslationEngine()
+    orchestrator = Orchestrator()
     results = []
 
     print(f"Benchmark de fiabilité : {len(CASES)} cas | Ollama: {health['status']}")
     for index, case in enumerate(CASES, 1):
         started = time.time()
-        answer = answer_question(
+        answer = orchestrator.answer(
             case["question"],
-            reasoning,
-            math_engine,
-            logic_engine,
-            environment_engine,
-            translation_engine,
-            context,
-            ollama_available,
+            context=context,
+            ollama_available=ollama_available,
         )
         skipped = answer["status"] == "skipped"
         correct = None if skipped else evaluate_response(case, answer["response"], answer["status"])
