@@ -17,6 +17,7 @@ from harmonie_core.voice_modulator import HarmonieVoice
 from harmonie_core.conversation_manager import ConversationManager
 from harmonie_core.speech_to_text import SpeechToText
 from harmonie_core.settings_manager import SettingsManager
+from harmonie_core.reasoning_engine import ReasoningEngine
 
 # === CONFIGURATION ===
 MIN_WIDTH = 800
@@ -179,17 +180,18 @@ class HarmonieApp:
         # Taille de fenêtre fixe au démarrage + centrage
         w, h = 1000, 700  # Taille par défaut
         
-        # Centrer la fenêtre sur l'écran
-        info = pygame.display.Info()
-        screen_w, screen_h = info.current_w, info.current_h
+        # Centrer la fenêtre sur l'écran (via variable d'environnement SDL)
+        import os
+        info_temp = pygame.display.Info()
+        screen_w, screen_h = info_temp.current_w, info_temp.current_h
         x = (screen_w - w) // 2
         y = (screen_h - h) // 2
+        os.environ['SDL_VIDEO_WINDOW_POS'] = f"{x},{y}"
         
         self.gem_theme = self.settings.get("gem_theme", "amethyst")
         self.nebula_theme = self.settings.get("nebula_theme", "violet")
         
         self.screen = pygame.display.set_mode((w, h), pygame.RESIZABLE)
-        pygame.display.move(x, y)  # Centrer la fenêtre
         pygame.display.set_caption("Harmonie - Mystical Fantasy AI Assistant")
         self.clock = pygame.time.Clock()
         self.running = True
@@ -200,6 +202,7 @@ class HarmonieApp:
         self.voice.set_profile(self.settings.get("voice_profile", "chaleureuse"))
         self.conv_mgr = ConversationManager()
         self.stt = SpeechToText()
+        self.reasoning = ReasoningEngine()  # Moteur de raisonnement avancé
         
         # État
         self.messages = []
@@ -375,7 +378,10 @@ class HarmonieApp:
         self.messages.append(thinking_bubble)
         
         try:
-            result = generate(user_text)
+            # Améliorer la requête avec le moteur de raisonnement
+            enhanced_prompt = self.reasoning.get_enhanced_prompt(user_text)
+            
+            result = generate(enhanced_prompt)
             if result["status"] == "ok":
                 reply = result["response"]
                 elapsed = result.get("elapsed_s", 0)
