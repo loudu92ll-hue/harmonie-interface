@@ -1,6 +1,6 @@
 """
-Harmonie - Interface Principle Pygame
-Mystical Fantasy RPG AI Assistant
+Harmonie - Interface Principle Pygame v2
+Mystical Fantasy RPG AI Assistant — Version sophistiquée
 """
 import pygame
 import sys
@@ -16,7 +16,7 @@ FPS = 60
 # === CLASSES D'ÉLÉMENTS UI ===
 
 class Medallion:
-    """Médaillon circulaire interactif"""
+    """Médaillon circulaire interactif sophistiqué"""
     def __init__(self, center, radius, color, icon_text="", tooltip=""):
         self.center = center
         self.radius = radius
@@ -24,13 +24,16 @@ class Medallion:
         self.icon_text = icon_text
         self.tooltip = tooltip
         self.hovered = False
-        self.font = Fonts.get_font(24, bold=True)
+        self.font = Fonts.get_font(20, bold=True)
     
     def draw(self, surface):
-        OrnateDrawer.draw_medallion(surface, self.center, self.radius, self.color)
+        OrnateDrawer.draw_medallion_v2(surface, self.center, self.radius, self.color, glow=True)
         if self.icon_text:
+            # Ombre du texte
+            text_shadow = self.font.render(self.icon_text, True, (0, 0, 0))
             text = self.font.render(self.icon_text, True, Colors.TEXT_PRIMARY)
             text_rect = text.get_rect(center=self.center)
+            surface.blit(text_shadow, text_rect.move(1, 1))
             surface.blit(text, text_rect)
     
     def is_clicked(self, pos):
@@ -42,16 +45,16 @@ class Medallion:
         self.hovered = self.is_clicked(pos)
 
 class FantasyButton:
-    """Bouton thématisé fantasy"""
+    """Bouton thématisé fantasy sophistiqué"""
     def __init__(self, rect, text, callback=None):
         self.rect = rect
         self.text = text
         self.callback = callback
         self.hovered = False
-        self.font = Fonts.get_font(20, bold=True)
+        self.font = Fonts.get_font(16, bold=True)
     
     def draw(self, surface):
-        OrnateDrawer.draw_fantasy_button(surface, self.rect, self.text, self.font, self.hovered)
+        OrnateDrawer.draw_fantasy_button_v2(surface, self.rect, self.text, self.font, self.hovered)
     
     def is_clicked(self, pos):
         return self.rect.collidepoint(pos)
@@ -60,22 +63,20 @@ class FantasyButton:
         self.hovered = self.is_clicked(pos)
 
 class ChatBubble:
-    """Bulle de chat avec queue et avatar"""
+    """Bulle de chat sophistiquée"""
     def __init__(self, text, is_user=True, max_width=500):
         self.text = text
         self.is_user = is_user
         self.max_width = max_width
-        self.font = Fonts.get_font(18)
-        self.avatar_radius = 30
-        self.padding = 15
+        self.font = Fonts.get_font(16)
+        self.avatar_radius = 28
+        self.padding = 18
         self.calculate_size()
     
     def calculate_size(self):
-        # Wrap text
         words = self.text.split(' ')
         lines = []
         current_line = []
-        current_width = 0
         
         for word in words:
             test_line = ' '.join(current_line + [word])
@@ -84,17 +85,15 @@ class ChatBubble:
                 if current_line:
                     lines.append(' '.join(current_line))
                     current_line = [word]
-                    current_width = self.font.size(word)[0]
                 else:
                     lines.append(word)
             else:
                 current_line.append(word)
-                current_width = test_width
         if current_line:
             lines.append(' '.join(current_line))
         
         self.lines = lines
-        self.line_height = self.font.get_height() + 4
+        self.line_height = self.font.get_height() + 6
         self.text_height = len(lines) * self.line_height
         self.width = min(self.max_width, max(self.font.size(line)[0] for line in lines) + 2*self.padding)
         self.height = self.text_height + 2*self.padding
@@ -102,54 +101,29 @@ class ChatBubble:
     def draw(self, surface, x, y):
         if self.is_user:
             bubble_x = x - self.width
-            avatar_x = x - self.width - self.avatar_radius*2 - 10
-            bubble_color = (40, 60, 100)
-            avatar_color = Colors.AVATAR_USER
+            avatar_x = x - self.width - self.avatar_radius*2 - 15
         else:
-            bubble_x = x + self.avatar_radius*2 + 10
+            bubble_x = x + self.avatar_radius*2 + 15
             avatar_x = x
-            bubble_color = (60, 40, 80)
-            avatar_color = Colors.AVATAR_HARMONIE
         
         bubble_rect = pygame.Rect(bubble_x, y, self.width, self.height)
         
-        # Avatar (médaillon avec icône)
+        # Avatar sophistiqué
         avatar_center = (avatar_x + self.avatar_radius, y + self.avatar_radius)
-        OrnateDrawer.draw_medallion(surface, avatar_center, self.avatar_radius, avatar_color)
+        avatar_color = Colors.AVATAR_USER if self.is_user else Colors.AVATAR_HARMONIE
+        OrnateDrawer.draw_medallion_v2(surface, avatar_center, self.avatar_radius, avatar_color, glow=True)
         
         # Icône dans l'avatar
-        avatar_icon_font = Fonts.get_font(20, bold=True)
+        avatar_icon_font = Fonts.get_font(18, bold=True)
         icon_char = "U" if self.is_user else "H"
+        icon_shadow = avatar_icon_font.render(icon_char, True, (0, 0, 0))
         icon_surface = avatar_icon_font.render(icon_char, True, Colors.TEXT_PRIMARY)
         icon_rect = icon_surface.get_rect(center=avatar_center)
+        surface.blit(icon_shadow, icon_rect.move(1, 1))
         surface.blit(icon_surface, icon_rect)
         
-        # Bulle de chat
-        pygame.draw.rect(surface, bubble_color, bubble_rect, border_radius=12)
-        OrnateDrawer.draw_ornate_border(surface, bubble_rect, Colors.MYSTIC_GOLD_DARK, 2)
-        
-        # Queue de la bulle
-        if self.is_user:
-            queue_points = [
-                (bubble_rect.right, y + 20),
-                (bubble_rect.right + 15, y + 30),
-                (bubble_rect.right, y + 40),
-            ]
-        else:
-            queue_points = [
-                (bubble_rect.left, y + 20),
-                (bubble_rect.left - 15, y + 30),
-                (bubble_rect.left, y + 40),
-            ]
-        pygame.draw.polygon(surface, bubble_color, queue_points)
-        
-        # Texte (aligné correctement dans la bulle)
-        text_y = y + self.padding
-        text_x = bubble_x + self.padding
-        for line in self.lines:
-            text_surface = self.font.render(line, True, Colors.TEXT_PRIMARY)
-            surface.blit(text_surface, (text_x, text_y))
-            text_y += self.line_height
+        # Bulle sophistiquée
+        OrnateDrawer.draw_chat_bubble_v2(surface, bubble_rect, self.is_user, self.lines, self.font, self.padding)
         
         return self.height
 
@@ -164,9 +138,9 @@ class HarmonieApp:
         self.time_offset = 0
         
         # Polices
-        self.title_font = Fonts.get_font(36, bold=True)
-        self.subtitle_font = Fonts.get_font(20)
-        self.label_font = Fonts.get_font(18, bold=True)
+        self.title_font = Fonts.get_font(32, bold=True)
+        self.subtitle_font = Fonts.get_font(14)
+        self.label_font = Fonts.get_font(16, bold=True)
         
         # Éléments UI
         self.setup_ui()
@@ -180,46 +154,45 @@ class HarmonieApp:
         
     def setup_ui(self):
         # Header
-        self.header_rect = pygame.Rect(20, 20, WINDOW_WIDTH - 40, 80)
+        self.header_rect = pygame.Rect(20, 20, WINDOW_WIDTH - 40, 85)
         
-        # Logo (médaillon à gauche du titre)
+        # Logo à gauche
         self.logo_medallion = Medallion(
-            center=(80, 60),
-            radius=30,
+            center=(75, 62),
+            radius=28,
             color=Colors.CRYSTAL_BLUE,
             icon_text="H",
             tooltip="Harmonie"
         )
         
-        # Barre de ressources (Mana)
-        self.mana_bar_rect = pygame.Rect(WINDOW_WIDTH - 300, 40, 250, 30)
+        # Barres de ressources à droite
+        self.mana_bar_rect = pygame.Rect(WINDOW_WIDTH - 280, 35, 240, 28)
         self.mana_value = 75
         self.mana_max = 100
         
-        # Barre d'énergie
-        self.energy_bar_rect = pygame.Rect(WINDOW_WIDTH - 300, 80, 250, 30)
+        self.energy_bar_rect = pygame.Rect(WINDOW_WIDTH - 280, 72, 240, 28)
         self.energy_value = 90
         self.energy_max = 100
         
-        # Boutons de navigation (côté gauche)
+        # Boutons de navigation
         self.buttons = [
-            FantasyButton(pygame.Rect(30, 130, 180, 45), "Journal de Quêtes"),
-            FantasyButton(pygame.Rect(30, 185, 180, 45), "Sortilèges"),
-            FantasyButton(pygame.Rect(30, 240, 180, 45), "Lexique"),
-            FantasyButton(pygame.Rect(30, 295, 180, 45), "Paramètres"),
+            FantasyButton(pygame.Rect(30, 135, 175, 42), "Journal de Quêtes"),
+            FantasyButton(pygame.Rect(30, 187, 175, 42), "Sortilèges"),
+            FantasyButton(pygame.Rect(30, 239, 175, 42), "Lexique"),
+            FantasyButton(pygame.Rect(30, 291, 175, 42), "Paramètres"),
         ]
         
         # Zone de chat
-        self.chat_rect = pygame.Rect(230, 130, WINDOW_WIDTH - 260, 500)
+        self.chat_rect = pygame.Rect(225, 125, WINDOW_WIDTH - 255, 510)
         
         # Zone de saisie
-        self.input_rect = pygame.Rect(230, 650, WINDOW_WIDTH - 360, 50)
-        self.send_button = FantasyButton(pygame.Rect(WINDOW_WIDTH - 120, 650, 100, 50), "Envoyer")
+        self.input_rect = pygame.Rect(225, 650, WINDOW_WIDTH - 355, 48)
+        self.send_button = FantasyButton(pygame.Rect(WINDOW_WIDTH - 115, 650, 95, 48), "Envoyer")
         
-        # Micro (médaillon)
+        # Micro
         self.mic_medallion = Medallion(
-            center=(WINDOW_WIDTH - 60, 675),
-            radius=25,
+            center=(WINDOW_WIDTH - 55, 674),
+            radius=22,
             color=Colors.ENERGY_BAR,
             icon_text="MIC",
             tooltip="Micro"
@@ -227,43 +200,57 @@ class HarmonieApp:
         self.mic_active = False
     
     def draw_header(self):
-        # Fond du header
-        pygame.draw.rect(self.screen, Colors.PANEL_BG[:3], self.header_rect, border_radius=15)
-        OrnateDrawer.draw_ornate_border(self.screen, self.header_rect, Colors.MYSTIC_GOLD, 3)
+        # Ombre du header
+        OrnateDrawer.draw_shadow(self.screen, self.header_rect, offset=4, alpha=100, border_radius=15)
         
-        # Titre (à droite du logo)
+        # Fond avec dégradé
+        OrnateDrawer.draw_gradient_rect(self.screen, self.header_rect, Colors.PANEL_BG_LIGHT, Colors.PANEL_BG, "vertical")
+        pygame.draw.rect(self.screen, self.header_rect, border_radius=15)
+        
+        # Bordure ornée
+        OrnateDrawer.draw_ornate_border_v2(self.screen, self.header_rect, Colors.MYSTIC_GOLD, 3)
+        
+        # Titre avec ombre et glow
         title_text = self.title_font.render("HARMONIE", True, Colors.TEXT_GOLD)
-        title_rect = title_text.get_rect(midleft=(130, 45))
+        title_shadow = self.title_font.render("HARMONIE", True, (0, 0, 0))
+        title_rect = title_text.get_rect(midleft=(125, 48))
+        self.screen.blit(title_shadow, title_rect.move(2, 2))
         self.screen.blit(title_text, title_rect)
         
-        # Sous-titre (plus petit, à droite du logo)
-        self.subtitle_font = Fonts.get_font(14)
+        # Sous-titre
         subtitle_text = self.subtitle_font.render("Mystical Fantasy AI Assistant", True, Colors.TEXT_SECONDARY)
-        subtitle_rect = subtitle_text.get_rect(midleft=(130, 75))
+        subtitle_rect = subtitle_text.get_rect(midleft=(125, 78))
         self.screen.blit(subtitle_text, subtitle_rect)
         
         # Logo
         self.logo_medallion.draw(self.screen)
         
         # Barres de ressources
-        OrnateDrawer.draw_resource_bar(
+        OrnateDrawer.draw_resource_bar_v2(
             self.screen, self.mana_bar_rect,
             self.mana_value, self.mana_max,
-            Colors.MANA_BAR, Colors.MANA_BAR_BG,
+            Colors.MANA_BAR, Colors.MANA_BAR_LIGHT, Colors.MANA_BAR_BG,
             f"Mana: {self.mana_value}/{self.mana_max}"
         )
-        OrnateDrawer.draw_resource_bar(
+        OrnateDrawer.draw_resource_bar_v2(
             self.screen, self.energy_bar_rect,
             self.energy_value, self.energy_max,
-            Colors.ENERGY_BAR, Colors.ENERGY_BAR_BG,
+            Colors.ENERGY_BAR, Colors.ENERGY_BAR_LIGHT, Colors.ENERGY_BAR_BG,
             f"Énergie: {self.energy_value}/{self.energy_max}"
         )
     
     def draw_sidebar(self):
-        # Fond de la sidebar
-        sidebar_rect = pygame.Rect(20, 120, 200, 600)
-        pygame.draw.rect(self.screen, Colors.PANEL_BG[:3], sidebar_rect, border_radius=15)
-        OrnateDrawer.draw_ornate_border(self.screen, sidebar_rect, Colors.MYSTIC_GOLD_DARK, 2)
+        sidebar_rect = pygame.Rect(20, 120, 195, 600)
+        
+        # Ombre
+        OrnateDrawer.draw_shadow(self.screen, sidebar_rect, offset=4, alpha=100, border_radius=15)
+        
+        # Fond avec dégradé
+        OrnateDrawer.draw_gradient_rect(self.screen, sidebar_rect, Colors.PANEL_BG_LIGHT, Colors.PANEL_BG, "vertical")
+        pygame.draw.rect(self.screen, sidebar_rect, border_radius=15)
+        
+        # Bordure
+        OrnateDrawer.draw_ornate_border_v2(self.screen, sidebar_rect, Colors.MYSTIC_GOLD_DARK, 2)
         
         # Boutons
         mouse_pos = pygame.mouse.get_pos()
@@ -272,45 +259,54 @@ class HarmonieApp:
             button.draw(self.screen)
     
     def draw_chat(self):
-        # Fond de la zone de chat
-        pygame.draw.rect(self.screen, Colors.PANEL_BG[:3], self.chat_rect, border_radius=15)
-        OrnateDrawer.draw_ornate_border(self.screen, self.chat_rect, Colors.MYSTIC_GOLD_DARK, 2)
+        # Ombre
+        OrnateDrawer.draw_shadow(self.screen, self.chat_rect, offset=4, alpha=100, border_radius=15)
+        
+        # Fond avec dégradé
+        OrnateDrawer.draw_gradient_rect(self.screen, self.chat_rect, Colors.PANEL_BG_LIGHT, Colors.PANEL_BG, "vertical")
+        pygame.draw.rect(self.screen, self.chat_rect, border_radius=15)
+        
+        # Bordure
+        OrnateDrawer.draw_ornate_border_v2(self.screen, self.chat_rect, Colors.MYSTIC_GOLD_DARK, 2)
         
         # Messages
-        y_offset = self.chat_rect.y + 20
-        x_start = self.chat_rect.x + 50
-        x_end = self.chat_rect.right - 50
+        y_offset = self.chat_rect.y + 25
+        x_start = self.chat_rect.x + 60
+        x_end = self.chat_rect.right - 60
         
-        for msg in self.messages[-5:]:  # Derniers 5 messages
+        for msg in self.messages[-5:]:
             height = msg.draw(self.screen, x_start if not msg.is_user else x_end, y_offset)
-            y_offset += height + 20
+            y_offset += height + 25
             if y_offset > self.chat_rect.bottom - 100:
                 break
     
     def draw_input(self):
-        # Zone de saisie
+        # Zone de saisie avec ombre
         input_bg = Colors.BUTTON_ACTIVE if self.input_active else Colors.BUTTON_BG
-        pygame.draw.rect(self.screen, input_bg, self.input_rect, border_radius=10)
-        OrnateDrawer.draw_ornate_border(self.screen, self.input_rect, Colors.MYSTIC_GOLD, 2)
+        OrnateDrawer.draw_shadow(self.screen, self.input_rect, offset=3, alpha=80, border_radius=10)
+        
+        OrnateDrawer.draw_gradient_rect(self.screen, self.input_rect, input_bg, Colors.BUTTON_BG, "vertical")
+        pygame.draw.rect(self.screen, self.input_rect, border_radius=10)
+        OrnateDrawer.draw_ornate_border_v2(self.screen, self.input_rect, Colors.MYSTIC_GOLD, 2)
         
         # Texte d'input
         if self.input_text:
             text_surface = self.label_font.render(self.input_text, True, Colors.TEXT_PRIMARY)
-            self.screen.blit(text_surface, (self.input_rect.x + 15, self.input_rect.centery - 12))
+            self.screen.blit(text_surface, (self.input_rect.x + 18, self.input_rect.centery - 10))
         elif not self.input_active:
             placeholder = self.label_font.render("Écrivez votre message...", True, Colors.TEXT_SECONDARY)
-            self.screen.blit(placeholder, (self.input_rect.x + 15, self.input_rect.centery - 12))
+            self.screen.blit(placeholder, (self.input_rect.x + 18, self.input_rect.centery - 10))
         
         # Curseur clignotant
         if self.input_active and int(time.time() * 2) % 2 == 0:
             if self.input_text:
                 text_width = self.label_font.size(self.input_text)[0]
-                cursor_x = self.input_rect.x + 15 + text_width
+                cursor_x = self.input_rect.x + 18 + text_width
             else:
-                cursor_x = self.input_rect.x + 15
+                cursor_x = self.input_rect.x + 18
             pygame.draw.line(self.screen, Colors.TEXT_GOLD, 
-                           (cursor_x, self.input_rect.y + 10), 
-                           (cursor_x, self.input_rect.bottom - 10), 2)
+                           (cursor_x, self.input_rect.y + 12), 
+                           (cursor_x, self.input_rect.bottom - 12), 2)
         
         # Bouton Envoyer
         self.send_button.update_hover(pygame.mouse.get_pos())
@@ -321,35 +317,39 @@ class HarmonieApp:
         self.mic_medallion.draw(self.screen)
     
     def draw_status_bar(self):
-        # Barre de statut en bas
-        status_rect = pygame.Rect(20, WINDOW_HEIGHT - 50, WINDOW_WIDTH - 40, 40)
-        pygame.draw.rect(self.screen, Colors.PANEL_BG[:3], status_rect, border_radius=10)
-        OrnateDrawer.draw_ornate_border(self.screen, status_rect, Colors.MYSTIC_GOLD_DARK, 1)
+        status_rect = pygame.Rect(20, WINDOW_HEIGHT - 48, WINDOW_WIDTH - 40, 38)
+        
+        OrnateDrawer.draw_shadow(self.screen, status_rect, offset=2, alpha=60, border_radius=10)
+        
+        OrnateDrawer.draw_gradient_rect(self.screen, status_rect, Colors.PANEL_BG_LIGHT, Colors.PANEL_BG, "vertical")
+        pygame.draw.rect(self.screen, status_rect, border_radius=10)
+        OrnateDrawer.draw_ornate_border_v2(self.screen, status_rect, Colors.MYSTIC_GOLD_DARK, 1)
         
         status_text = self.label_font.render(
             "✦ Harmonie en ligne | Ollama connecté | Prêt à vous aider",
             True, Colors.TEXT_GLOW
         )
-        self.screen.blit(status_text, (status_rect.x + 15, status_rect.centery - 12))
+        status_shadow = self.label_font.render(
+            "✦ Harmonie en ligne | Ollama connecté | Prêt à vous aider",
+            True, (0, 0, 0)
+        )
+        self.screen.blit(status_shadow, (status_rect.x + 16, status_rect.centery - 9))
+        self.screen.blit(status_text, (status_rect.x + 15, status_rect.centery - 10))
     
     def handle_input(self, event):
         if event.type == pygame.MOUSEBUTTONDOWN:
             pos = event.pos
             
-            # Vérifier les boutons
             for button in self.buttons:
                 if button.is_clicked(pos) and button.callback:
                     button.callback()
             
-            # Bouton Envoyer
             if self.send_button.is_clicked(pos):
                 self.send_message()
             
-            # Micro
             if self.mic_medallion.is_clicked(pos):
                 self.mic_active = not self.mic_active
             
-            # Zone de saisie
             if self.input_rect.collidepoint(pos):
                 self.input_active = True
             else:
@@ -367,10 +367,8 @@ class HarmonieApp:
     
     def send_message(self):
         if self.input_text.strip():
-            # Ajouter message utilisateur
             self.messages.append(ChatBubble(self.input_text, is_user=True))
             
-            # Réponse de Harmonie (simulée)
             responses = [
                 "Je comprends votre demande. Laissez-moi consulter mes sortilèges...",
                 "Excellente question ! Permettez-moi de canaliser mon énergie arcanique...",
@@ -394,7 +392,7 @@ class HarmonieApp:
                 self.handle_input(event)
             
             # Dessiner
-            OrnateDrawer.draw_starry_background(self.screen, WINDOW_WIDTH, WINDOW_HEIGHT, self.time_offset)
+            OrnateDrawer.draw_starry_background_v2(self.screen, WINDOW_WIDTH, WINDOW_HEIGHT, self.time_offset)
             self.draw_header()
             self.draw_sidebar()
             self.draw_chat()
