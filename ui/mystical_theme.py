@@ -193,16 +193,25 @@ class OrnateDrawer:
             surface.blit(glow_surface, (center[0] - glow_radius, center[1] - glow_radius))
     
     @staticmethod
-    def draw_ornate_border_v3(surface, rect, gem_color="amethyst", show_gems=True):
-        """Bordure ornée avec gemmes aux coins uniquement"""
+    def draw_ornate_border_v3(surface, rect, gem_color="amethyst", show_gems=True, double_frame=True):
+        """Bordure ornée avec double cadre et gemmes aux coins"""
         # Ombre
         OrnateDrawer.draw_shadow(surface, rect, offset=3, alpha=80, border_radius=8)
         
-        # Bordure extérieure
-        pygame.draw.rect(surface, Colors.BORDER_ORNATE_DARK, rect, 3, border_radius=8)
-        # Bordure intérieure
-        inner = rect.inflate(-5, -5)
-        pygame.draw.rect(surface, Colors.BORDER_ORNATE, inner, 1, border_radius=6)
+        if double_frame:
+            # Bordure extérieure
+            pygame.draw.rect(surface, Colors.BORDER_ORNATE_DARK, rect, 2, border_radius=8)
+            # Espace (ligne intérieure fine)
+            middle = rect.inflate(-8, -8)
+            pygame.draw.rect(surface, Colors.BORDER_ORNATE, middle, 1, border_radius=6)
+            # Bordure intérieure
+            inner = rect.inflate(-12, -12)
+            pygame.draw.rect(surface, Colors.BORDER_ORNATE_DARK, inner, 2, border_radius=4)
+        else:
+            # Bordure simple
+            pygame.draw.rect(surface, Colors.BORDER_ORNATE_DARK, rect, 3, border_radius=8)
+            inner = rect.inflate(-5, -5)
+            pygame.draw.rect(surface, Colors.BORDER_ORNATE, inner, 1, border_radius=6)
         
         if not show_gems:
             return
