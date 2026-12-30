@@ -49,14 +49,30 @@ class OrchestratorTests(unittest.TestCase):
         result = self.orchestrator.answer("Traduis 'chat' en arabe.", self.context)
         self.assertIn("قطة", result["response"])
 
+    def test_culture_uses_local_knowledge(self):
+        with patch.object(orchestrator_module, "generate") as fast, patch.object(
+            orchestrator_module, "generate_complex"
+        ) as complex_model:
+            result = self.orchestrator.answer("Qui a écrit Les Misérables ?", self.context)
+            self.assertEqual(result["solver"], "knowledge")
+            self.assertIn("Victor Hugo", result["response"])
+            self.assertEqual(result["total_tokens"], 0)
+            fast.assert_not_called()
+            complex_model.assert_not_called()
+
+    def test_romeo_uses_local_knowledge(self):
+        result = self.orchestrator.answer("Qui a écrit Roméo et Juliette ?", self.context)
+        self.assertEqual(result["solver"], "knowledge")
+        self.assertIn("William Shakespeare", result["response"])
+
     def test_general_question_uses_fast_model(self):
         with patch.object(
             orchestrator_module,
             "generate",
-            return_value={"status": "ok", "response": "Tokyo", "model": "llama3.2:1b"},
+            return_value={"status": "ok", "response": "12h", "model": "llama3.2:1b"},
         ) as fast, patch.object(orchestrator_module, "generate_complex") as complex_model:
-            result = self.orchestrator.answer("Quelle est la capitale du Japon ?", self.context)
-            self.assertEqual(result["response"], "Tokyo")
+            result = self.orchestrator.answer("Quelle heure est-il ?", self.context)
+            self.assertEqual(result["response"], "12h")
             fast.assert_called_once()
             complex_model.assert_not_called()
 
@@ -73,7 +89,7 @@ class OrchestratorTests(unittest.TestCase):
 
     def test_unavailable_ollama_is_skipped(self):
         result = self.orchestrator.answer(
-            "Quelle est la capitale du Japon ?",
+            "Quelle heure est-il ?",
             self.context,
             ollama_available=False,
         )
@@ -115,7 +131,7 @@ class OrchestratorTests(unittest.TestCase):
 
     def test_context_can_require_clarification(self):
         context = dict(self.context, require_clarification=True)
-        result = self.orchestrator.answer("Quelle est la capitale du Japon ?", context)
+        result = self.orchestrator.answer("Quelle heure est-il ?", context)
         self.assertEqual(result["status"], "clarification")
 
     def test_local_result_contains_blackboard_intent(self):

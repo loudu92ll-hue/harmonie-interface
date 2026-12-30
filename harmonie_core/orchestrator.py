@@ -7,6 +7,7 @@ from harmonie_core.math_engine import MathEngine
 from harmonie_core.logic_engine import LogicEngine
 from harmonie_core.environment_engine import EnvironmentEngine
 from harmonie_core.translation_engine import TranslationEngine
+from harmonie_core.knowledge_engine import KnowledgeEngine
 from harmonie_core.reasoning_engine import ReasoningEngine
 from harmonie_core.blackboard import Blackboard
 
@@ -20,6 +21,7 @@ class Orchestrator:
         self.logic_engine = LogicEngine()
         self.environment_engine = EnvironmentEngine()
         self.translation_engine = TranslationEngine()
+        self.knowledge_engine = KnowledgeEngine()
         self.blackboard = blackboard or Blackboard()
 
     def answer(
@@ -37,6 +39,7 @@ class Orchestrator:
             return self._answer_code(question, ollama_available)
 
         local_results = [
+            self.knowledge_engine.solve(question),
             self.math_engine.solve(question),
             self.logic_engine.solve(question),
             self.environment_engine.solve(question, context),
