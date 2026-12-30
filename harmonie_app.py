@@ -10,7 +10,7 @@ import threading
 import webbrowser
 import re
 import os
-from ui.mystical_theme import Colors, Fonts, ThemeDrawer, ThemeA, ThemeB
+from ui.mystical_theme import Fonts, ThemeDrawer, ThemeA, ThemeB
 from harmonie_connectors.ollama_client import generate, healthcheck, close as close_ollama
 from harmonie_core.voice_modulator import HarmonieVoice
 from harmonie_core.conversation_manager import ConversationManager
