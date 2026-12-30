@@ -18,6 +18,7 @@ from harmonie_core.speech_to_text import SpeechToText
 from harmonie_core.settings_manager import SettingsManager
 from harmonie_core.reasoning_engine import ReasoningEngine
 from harmonie_core.code_generator import is_code_request, generate_code, save_code_to_file
+from harmonie_core.emoji_converter import load_all_emojis, EMOJI_DIR
 
 MIN_W, MIN_H = 800, 600
 FPS = 60
@@ -41,27 +42,33 @@ class Btn:
 # === SIDEBAR ITEM ===
 
 class SideItem:
-    def __init__(self, rect, icon, label, callback=None):
+    def __init__(self, rect, icon_name, label, callback=None):
         self.rect = rect
-        self.icon = icon
+        self.icon_name = icon_name  # Nom de l'emoji (user, history, etc.)
         self.label = label
         self.callback = callback
     
-    def draw(self, surface, theme, active=False):
+    def draw(self, surface, theme, active=False, emoji_surfaces=None):
         # Icône
         icon_size = 28
         icon_rect = pygame.Rect(self.rect.x + (self.rect.width - icon_size)//2, self.rect.y + 5, icon_size, icon_size)
         if theme.name == "A":
-            pygame.draw.circle(surface, theme.BUTTON_BG if hasattr(theme, 'BUTTON_BG') else (40,40,55), icon_rect.center, icon_size//2)
+            pygame.draw.circle(surface, (40,40,55), icon_rect.center, icon_size//2)
             pygame.draw.circle(surface, theme.BORDER, icon_rect.center, icon_size//2, 1)
         else:
             pygame.draw.rect(surface, theme.PANEL, icon_rect, border_radius=4)
             pygame.draw.rect(surface, theme.BORDER, icon_rect, 1, border_radius=4)
         
-        # Texte icône
-        icon_font = Fonts.get(14)
-        icon_surf = icon_font.render(self.icon, True, theme.TEXT if active else theme.TEXT_DIM)
-        surface.blit(icon_surf, icon_surf.get_rect(center=icon_rect.center))
+        # Image emoji (si disponible)
+        if emoji_surfaces and self.icon_name in emoji_surfaces:
+            emoji_surf = emoji_surfaces[self.icon_name]
+            surface.blit(emoji_surf, emoji_surf.get_rect(center=icon_rect.center))
+        else:
+            # Fallback : lettre
+            icon_font = Fonts.get(14)
+            fallback_char = {"user": "A", "history": "H", "settings": "P", "power": "S"}.get(self.icon_name, "?")
+            icon_surf = icon_font.render(fallback_char, True, theme.TEXT if active else theme.TEXT_DIM)
+            surface.blit(icon_surf, icon_surf.get_rect(center=icon_rect.center))
         
         # Label
         label_font = Fonts.get(11)
@@ -135,6 +142,12 @@ class HarmonieApp:
         self.stt = SpeechToText()
         self.reasoning = ReasoningEngine()
         
+        # Charger les emojis convertis en images
+        self.emojis = load_all_emojis(size=28)
+        self.emoji_surfaces = {}
+        for name, img in self.emojis.items():
+            self.emoji_surfaces[name] = pygame.image.fromstring(img.tobytes(), img.size, img.mode)
+        
         # État
         self.messages = []
         self.input_text = ""
@@ -167,10 +180,10 @@ class HarmonieApp:
         self.sidebar = pygame.Rect(15, 85, sw, h - 170)
         ih, isp = 70, 5
         self.side_items = [
-            SideItem(pygame.Rect(20, 90, sw-10, ih), "👤", "Agents", lambda: self.set_side("agents")),
-            SideItem(pygame.Rect(20, 90+ih+isp, sw-10, ih), "🕐", "Historique", lambda: self.set_side("historique")),
-            SideItem(pygame.Rect(20, 90+2*(ih+isp), sw-10, ih), "⚙️", "Paramètres", lambda: self.set_side("params")),
-            SideItem(pygame.Rect(20, 90+3*(ih+isp), sw-10, ih), "⏻", "Système", lambda: self.set_side("system")),
+            SideItem(pygame.Rect(20, 90, sw-10, ih), "user", "Agents", lambda: self.set_side("agents")),
+            SideItem(pygame.Rect(20, 90+ih+isp, sw-10, ih), "history", "Historique", lambda: self.set_side("historique")),
+            SideItem(pygame.Rect(20, 90+2*(ih+isp), sw-10, ih), "settings", "Paramètres", lambda: self.set_side("params")),
+            SideItem(pygame.Rect(20, 90+3*(ih+isp), sw-10, ih), "power", "Système", lambda: self.set_side("system")),
         ]
         
         # Chat
@@ -326,7 +339,7 @@ class HarmonieApp:
         for item in self.side_items:
             active = (item.label.lower() == self.active_side or 
                       (self.active_side == "params" and item.label == "Paramètres"))
-            item.draw(self.screen, theme, active)
+            item.draw(self.screen, theme, active, self.emoji_surfaces)
     
     def draw_chat(self):
         theme = self.theme
