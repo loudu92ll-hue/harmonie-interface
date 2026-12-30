@@ -6,9 +6,6 @@ Thème B : Light Editorial (clair, minimaliste)
 import pygame
 import math
 import os
-from pathlib import Path
-
-ASSETS_DIR = Path(__file__).parent.parent / "assets"
 
 # === PALETTES DE THÈMES ===
 
