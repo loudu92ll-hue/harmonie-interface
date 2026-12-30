@@ -11,8 +11,20 @@ from datetime import datetime
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from harmonie_connectors.ollama_client import generate, healthcheck, close as close_ollama
+from harmonie_connectors.ollama_client import (
+    generate,
+    healthcheck,
+    close as close_ollama,
+    cache_info,
+    clear_cache,
+)
 from harmonie_core.reasoning_engine import ReasoningEngine
+from harmonie_core.math_engine import MathEngine
+
+
+def metric(value):
+    return "?" if value is None else value
+
 
 # === QUESTIONS DE TEST ===
 # Couvertes : logique, culture, tech, philo, science, langue, créativité, maths
@@ -76,10 +88,11 @@ def run_test():
     print(f"\nOllama: {health['status']} | Modèles: {health.get('models', '?')}")
     
     if health["status"] != "ok":
-        print("❌ Ollama non disponible. Arrêt du test.")
-        return
-    
+        print("⚠️ Ollama non disponible : les calculs locaux resteront exécutés.")
+
     engine = ReasoningEngine()
+    math_engine = MathEngine()
+    clear_cache()
     results = []
     
     print(f"\n{len(TEST_QUESTIONS)} questions à tester...\n")
@@ -93,12 +106,32 @@ def run_test():
         print(f"[{i}/{len(TEST_QUESTIONS)}] [{cat}/{framework}] {question[:50]}...")
         
         token_budget = engine.get_token_budget(question)
+        math_result = math_engine.solve(question)
         t0 = time.time()
-        result = generate(
-            prompt,
-            system=engine.system_prompt,
-            max_tokens=token_budget,
-        )
+        if math_result is not None:
+            result = {
+                "status": "ok",
+                "response": math_result["response"],
+                "model": "local_math",
+                "max_tokens": 0,
+                "prompt_tokens": 0,
+                "completion_tokens": 0,
+                "total_tokens": 0,
+                "tokens_per_second": None,
+                "cache_hit": False,
+            }
+            solver = "local_math"
+            token_budget = 0
+        elif health["status"] == "ok":
+            result = generate(
+                prompt,
+                system=engine.system_prompt,
+                max_tokens=token_budget,
+            )
+            solver = "ollama"
+        else:
+            result = {"status": "error", "error": "Ollama indisponible"}
+            solver = "ollama"
         elapsed = time.time() - t0
 
         full_reply = result.get("response", "")
@@ -114,6 +147,9 @@ def run_test():
             "full_reply": full_reply,
             "status": status,
             "elapsed_s": round(elapsed, 2),
+            "solver": solver,
+            "method": math_result.get("method") if math_result else None,
+            "cache_hit": result.get("cache_hit", False),
             "max_tokens": token_budget,
             "prompt_tokens": result.get("prompt_tokens"),
             "completion_tokens": result.get("completion_tokens"),
@@ -122,7 +158,7 @@ def run_test():
         })
         
         status_icon = "✅" if status == "ok" else "❌"
-        print(f"  {status_icon} {status} | {elapsed:.2f}s | {reply[:60]}...\n")
+        print(f"  {status_icon} {status} | {solver} | {elapsed:.2f}s | {reply[:60]}...\n")
     
     total_time = time.time() - total_start
     
@@ -136,6 +172,8 @@ def run_test():
     speed_values = [r["tokens_per_second"] for r in results if r.get("tokens_per_second") is not None]
     avg_tokens = sum(token_values) / len(token_values) if token_values else None
     avg_tokens_per_second = sum(speed_values) / len(speed_values) if speed_values else None
+    local_count = sum(1 for r in results if r.get("solver") == "local_math")
+    cache_hits = sum(1 for r in results if r.get("cache_hit"))
 
     # Par catégorie
     categories = {}
@@ -170,7 +208,8 @@ def run_test():
             f.write(f"Tokens moyens: {avg_tokens:.1f} | Vitesse moyenne: {speed} tokens/s\n")
         else:
             f.write("Tokens moyens: métriques Ollama non disponibles\n")
-        f.write("\n")
+        f.write(f"Calculs locaux: {local_count} | Réponses en cache: {cache_hits}\n")
+        f.write(f"Cache Ollama: {cache_info()}\n\n")
         
         f.write("PAR CATÉGORIE:\n")
         f.write("-" * 70 + "\n")
@@ -185,10 +224,13 @@ def run_test():
             f.write(f"  Réponse: {r['reply']}\n")
             f.write(
                 f"  Statut: {r['status']} | Temps: {r['elapsed_s']}s | "
-                f"Tokens: {r.get('prompt_tokens') or '?'} prompt + "
-                f"{r.get('completion_tokens') or '?'} génération = {r.get('total_tokens') or '?'}\n"
+                f"Tokens: {metric(r.get('prompt_tokens'))} prompt + "
+                f"{metric(r.get('completion_tokens'))} génération = {metric(r.get('total_tokens'))}\n"
             )
-            f.write(f"  Budget: {r.get('max_tokens')} | Vitesse: {r.get('tokens_per_second') or '?'} tokens/s\n\n")
+            f.write(
+                f"  Solver: {r.get('solver')} | Méthode: {r.get('method') or '-'} | "
+                f"Budget: {r.get('max_tokens')} | Vitesse: {metric(r.get('tokens_per_second'))} tokens/s\n\n"
+            )
     
     # JSON aussi
     with open(ROOT / "test_results.json", "w", encoding="utf-8") as f:
@@ -204,6 +246,9 @@ def run_test():
                 "total_time_s": round(total_time, 1),
                 "avg_total_tokens": round(avg_tokens, 1) if avg_tokens is not None else None,
                 "avg_tokens_per_second": round(avg_tokens_per_second, 2) if avg_tokens_per_second is not None else None,
+                "local_math_count": local_count,
+                "cache_hits": cache_hits,
+                "cache_info": cache_info(),
             },
             "categories": categories,
             "results": results,
@@ -218,6 +263,7 @@ def run_test():
     if avg_tokens is not None:
         speed = f"{avg_tokens_per_second:.2f}" if avg_tokens_per_second is not None else "?"
         print(f"Tokens moyens: {avg_tokens:.1f} | Vitesse: {speed} tokens/s")
+    print(f"Calculs locaux: {local_count} | Réponses en cache: {cache_hits}")
     print(f"\nRapport: {report}")
     print(f"JSON: {ROOT / 'test_results.json'}")
     print("=" * 70)

@@ -19,6 +19,7 @@ from harmonie_core.conversation_manager import ConversationManager
 from harmonie_core.speech_to_text import SpeechToText
 from harmonie_core.settings_manager import SettingsManager
 from harmonie_core.reasoning_engine import ReasoningEngine
+from harmonie_core.math_engine import MathEngine
 from harmonie_core.code_generator import is_code_request, generate_code, save_code_to_file
 
 MIN_W, MIN_H = 800, 600
@@ -157,6 +158,7 @@ class HarmonieApp:
         self.conv = ConversationManager()
         self.stt = SpeechToText()
         self.reasoning = ReasoningEngine()
+        self.math_engine = MathEngine()
         
         # Icônes PNG professionnelles
         self.icons = load_all_icons(size=64)
@@ -286,13 +288,17 @@ class HarmonieApp:
                 else:
                     reply = f"Erreur : {result.get('error')}"
             else:
-                prompt = self.reasoning.get_enhanced_prompt(user_text)
-                result = generate(
-                    prompt,
-                    system=self.reasoning.system_prompt,
-                    max_tokens=self.reasoning.get_token_budget(user_text),
-                )
-                reply = result["response"] if result["status"] == "ok" else f"Erreur : {result.get('error')}"
+                math_result = self.math_engine.solve(user_text)
+                if math_result is not None:
+                    reply = math_result["response"]
+                else:
+                    prompt = self.reasoning.get_enhanced_prompt(user_text)
+                    result = generate(
+                        prompt,
+                        system=self.reasoning.system_prompt,
+                        max_tokens=self.reasoning.get_token_budget(user_text),
+                    )
+                    reply = result["response"] if result["status"] == "ok" else f"Erreur : {result.get('error')}"
         except Exception as e:
             reply = f"Erreur : {str(e)}"
         
