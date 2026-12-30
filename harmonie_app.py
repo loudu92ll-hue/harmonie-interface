@@ -1,6 +1,6 @@
 """
-Harmonie - Application complète et nettoyée
-Avec scroll, icônes style référence, alignement parfait
+Harmonie - Application (version zéro — basée sur la maquette)
+Thème A : Verre Dépoli | Thème B : Carbone Mat & Néon
 """
 import pygame
 import sys
@@ -26,16 +26,14 @@ FPS = 60
 # === BOUTON ===
 
 class Btn:
-    def __init__(self, rect, text, callback=None, primary=False, icon=None):
+    def __init__(self, rect, text, callback=None, primary=False):
         self.rect = rect
         self.text = text
         self.callback = callback
         self.primary = primary
-        self.icon = icon
-        self.hovered = False
     
     def draw(self, surface, theme):
-        Draw.button(surface, self.rect, self.text, theme, self.primary, self.icon)
+        Draw.button(surface, self.rect, self.text, theme, self.primary)
     
     def clicked(self, pos):
         return self.rect.collidepoint(pos)
@@ -54,15 +52,14 @@ class SideItem:
         icon_rect = pygame.Rect(self.rect.x + (self.rect.width - icon_size)//2, self.rect.y + 5, icon_size, icon_size)
         
         if theme.name == "A":
-            pygame.draw.circle(surface, (40,40,55), icon_rect.center, icon_size//2)
-            pygame.draw.circle(surface, theme.BORDER, icon_rect.center, icon_size//2, 1)
+            pygame.draw.circle(surface, (40,44,58), icon_rect.center, icon_size//2)
+            pygame.draw.circle(surface, theme.BORDER_SOLID, icon_rect.center, icon_size//2, 1)
         else:
-            pygame.draw.rect(surface, theme.PANEL, icon_rect, border_radius=4)
-            pygame.draw.rect(surface, theme.BORDER, icon_rect, 1, border_radius=4)
+            pygame.draw.rect(surface, theme.PANEL_RAISED, icon_rect, border_radius=6)
+            pygame.draw.rect(surface, theme.BORDER, icon_rect, 1, border_radius=6)
         
         if emoji_surfaces and self.icon_name in emoji_surfaces:
             emoji_surf = emoji_surfaces[self.icon_name]
-            # Redimensionner si nécessaire
             if emoji_surf.get_width() != icon_size:
                 emoji_surf = pygame.transform.smoothscale(emoji_surf, (icon_size, icon_size))
             surface.blit(emoji_surf, emoji_surf.get_rect(center=icon_rect.center))
@@ -156,16 +153,13 @@ class HarmonieApp:
         self.is_recording = False
         self.ollama_ok = healthcheck().get("status") == "ok"
         self.active_side = "agents"
-        
-        # Scroll
-        self.scroll_offset = 0  # 0 = en bas (plus récent), >0 = vers le haut
+        self.scroll_offset = 0
         self.auto_scroll = True
         
         self._load_history()
         self.layout()
     
     def _load_history(self):
-        # Session vide au demarrage
         welcome = "Bonjour ! Comment puis-je vous aider aujourd'hui ?"
         self.messages.append(Msg(welcome, is_user=False, msg_id=0))
         self.conv.add_message("assistant", welcome)
@@ -189,11 +183,8 @@ class HarmonieApp:
         
         cx = sw + 25
         self.chat = pygame.Rect(cx, chat_top, w - cx - 15, chat_bottom - chat_top)
-        
-        # Scrollbar
         self.scrollbar_rect = pygame.Rect(self.chat.right - 8, self.chat.y + 5, 6, self.chat.height - 10)
         
-        # Input
         iy = h - 75
         input_x = 15
         input_width = w - 30 - 200
@@ -255,7 +246,7 @@ class HarmonieApp:
         text = self.input_text
         self.input_text = ""
         self.input_active = False
-        self.auto_scroll = True  # Auto-scroll en bas sur nouveau message
+        self.auto_scroll = True
         
         self.messages.append(Msg(text, is_user=True, msg_id=len(self.messages)))
         self.conv.add_message("user", text)
@@ -323,47 +314,39 @@ class HarmonieApp:
         theme = self.theme
         Draw.panel(self.screen, self.chat, theme)
         
-        # Calcul de la hauteur totale des messages
         max_w = self.chat.width - 60
         visible_height = self.chat.height - 30
         
-        # Si auto_scroll, on est en bas
         if self.auto_scroll:
             self.scroll_offset = 0
         
-        # Dessiner les messages en partant du bas
         y = self.chat.bottom - 15
         drawn_messages = []
         
-        # Parcourir les messages en ordre inverse (du plus récent au plus ancien)
         for msg in reversed(self.messages):
             msg_height = self._estimate_height(msg, max_w)
             if y - msg_height < self.chat.y + 15:
-                break  # Plus de place
+                break
             y -= msg_height
             drawn_messages.insert(0, (msg, y))
         
-        # Appliquer le scroll offset
         if self.scroll_offset > 0:
             for i, (msg, my) in enumerate(drawn_messages):
                 drawn_messages[i] = (msg, my - self.scroll_offset)
         
-        # Dessiner les messages visibles
         for msg, my in drawn_messages:
             if my + self._estimate_height(msg, max_w) < self.chat.y + 15:
-                continue  # Trop haut, pas visible
+                continue
             if msg.is_user:
                 h = msg.draw(self.screen, self.chat.x + 15, my, theme, max_w)
             else:
                 h = msg.draw(self.screen, self.chat.right - 15, my, theme, max_w)
         
-        # Scrollbar
         total_height = sum(self._estimate_height(m, max_w) for m in self.messages)
         if total_height > visible_height:
             Draw.scrollbar(self.screen, self.scrollbar_rect, theme, self.scroll_offset, total_height, visible_height)
     
     def _estimate_height(self, msg, max_w):
-        """Estime la hauteur d'un message"""
         words = msg.text.split(' ')
         lines = 1
         current_width = 0
@@ -376,7 +359,7 @@ class HarmonieApp:
             else:
                 current_width += test_width
         lh = font.get_height() + 2
-        return lines * lh + 24 + 15  # padding + espace
+        return lines * lh + 24 + 15
     
     def draw_input(self):
         theme = self.theme
@@ -391,7 +374,7 @@ class HarmonieApp:
                 cx = self.input_rect.x + 12
             pygame.draw.line(self.screen, theme.ACCENT, (cx, self.input_rect.y+8), (cx, self.input_rect.bottom-8), 2)
         
-        # Micro (style reference : cercle avec icône)
+        # Micro
         mc = theme.ENERGY if self.mic_active else theme.TEXT_DIM
         pygame.draw.circle(self.screen, mc, self.mic_rect.center, self.mic_rect.width//2)
         pygame.draw.circle(self.screen, theme.BORDER, self.mic_rect.center, self.mic_rect.width//2, 2)
@@ -404,10 +387,7 @@ class HarmonieApp:
             pygame.draw.arc(self.screen, theme.TEXT, pygame.Rect(cx-6, cy-4, 12, 12), 0, 3.14, 2)
             pygame.draw.line(self.screen, theme.TEXT, (cx, cy+4), (cx, cy+8), 2)
         
-        # Entrée/Sortie
         Draw.button(self.screen, self.enter_rect, "Entrée / Sortie", theme, primary=False)
-        
-        # Valider
         self.send_btn.draw(self.screen, theme)
     
     def draw_status(self):
@@ -443,10 +423,8 @@ class HarmonieApp:
             if self.mic_rect.collidepoint(pos):
                 self.toggle_mic()
             
-            # Scrollbar click
             if self.scrollbar_rect.collidepoint(pos):
                 self.auto_scroll = False
-                # Calculer la position du scroll
                 rel_y = pos[1] - self.scrollbar_rect.y
                 total_h = sum(self._estimate_height(m, self.chat.width - 60) for m in self.messages)
                 visible_h = self.chat.height - 30
@@ -466,9 +444,8 @@ class HarmonieApp:
                 self.input_active = False
         
         elif event.type == pygame.MOUSEWHEEL:
-            # Scroll avec la molette
             self.auto_scroll = False
-            self.scroll_offset += event.y * 40  # 40px par cran de molette
+            self.scroll_offset += event.y * 40
             max_scroll = max(0, sum(self._estimate_height(m, self.chat.width - 60) for m in self.messages) - (self.chat.height - 30))
             self.scroll_offset = max(0, min(self.scroll_offset, max_scroll))
         
