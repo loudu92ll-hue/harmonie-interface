@@ -80,7 +80,7 @@ class ChatBubble:
         for word in words:
             test_line = ' '.join(current_line + [word])
             test_width = self.font.size(test_line)[0]
-            if test_width > self.max_width - 2*self.padding - self.avatar_radius*2 - 20:
+            if test_width > self.max_width - 2*self.padding:
                 if current_line:
                     lines.append(' '.join(current_line))
                     current_line = [word]
@@ -96,7 +96,7 @@ class ChatBubble:
         self.lines = lines
         self.line_height = self.font.get_height() + 4
         self.text_height = len(lines) * self.line_height
-        self.width = min(self.max_width, max(self.font.size(line)[0] for line in lines) + 2*self.padding + self.avatar_radius*2 + 20)
+        self.width = min(self.max_width, max(self.font.size(line)[0] for line in lines) + 2*self.padding)
         self.height = self.text_height + 2*self.padding
     
     def draw(self, surface, x, y):
@@ -113,9 +113,16 @@ class ChatBubble:
         
         bubble_rect = pygame.Rect(bubble_x, y, self.width, self.height)
         
-        # Avatar (médaillon)
+        # Avatar (médaillon avec icône)
         avatar_center = (avatar_x + self.avatar_radius, y + self.avatar_radius)
         OrnateDrawer.draw_medallion(surface, avatar_center, self.avatar_radius, avatar_color)
+        
+        # Icône dans l'avatar
+        avatar_icon_font = Fonts.get_font(20, bold=True)
+        icon_char = "U" if self.is_user else "H"
+        icon_surface = avatar_icon_font.render(icon_char, True, Colors.TEXT_PRIMARY)
+        icon_rect = icon_surface.get_rect(center=avatar_center)
+        surface.blit(icon_surface, icon_rect)
         
         # Bulle de chat
         pygame.draw.rect(surface, bubble_color, bubble_rect, border_radius=12)
@@ -136,11 +143,12 @@ class ChatBubble:
             ]
         pygame.draw.polygon(surface, bubble_color, queue_points)
         
-        # Texte
+        # Texte (aligné correctement dans la bulle)
         text_y = y + self.padding
+        text_x = bubble_x + self.padding
         for line in self.lines:
             text_surface = self.font.render(line, True, Colors.TEXT_PRIMARY)
-            surface.blit(text_surface, (bubble_x + self.padding + self.avatar_radius*2 + 10, text_y))
+            surface.blit(text_surface, (text_x, text_y))
             text_y += self.line_height
         
         return self.height
@@ -174,12 +182,12 @@ class HarmonieApp:
         # Header
         self.header_rect = pygame.Rect(20, 20, WINDOW_WIDTH - 40, 80)
         
-        # Logo (médaillon central)
+        # Logo (médaillon à gauche du titre)
         self.logo_medallion = Medallion(
-            center=(WINDOW_WIDTH // 2, 60),
-            radius=35,
+            center=(80, 60),
+            radius=30,
             color=Colors.CRYSTAL_BLUE,
-            icon_text="✦",
+            icon_text="H",
             tooltip="Harmonie"
         )
         
@@ -213,7 +221,7 @@ class HarmonieApp:
             center=(WINDOW_WIDTH - 60, 675),
             radius=25,
             color=Colors.ENERGY_BAR,
-            icon_text="🎤",
+            icon_text="MIC",
             tooltip="Micro"
         )
         self.mic_active = False
@@ -223,14 +231,15 @@ class HarmonieApp:
         pygame.draw.rect(self.screen, Colors.PANEL_BG[:3], self.header_rect, border_radius=15)
         OrnateDrawer.draw_ornate_border(self.screen, self.header_rect, Colors.MYSTIC_GOLD, 3)
         
-        # Titre
+        # Titre (à droite du logo)
         title_text = self.title_font.render("HARMONIE", True, Colors.TEXT_GOLD)
-        title_rect = title_text.get_rect(center=(WINDOW_WIDTH // 2, 45))
+        title_rect = title_text.get_rect(midleft=(130, 45))
         self.screen.blit(title_text, title_rect)
         
-        # Sous-titre
+        # Sous-titre (plus petit, à droite du logo)
+        self.subtitle_font = Fonts.get_font(14)
         subtitle_text = self.subtitle_font.render("Mystical Fantasy AI Assistant", True, Colors.TEXT_SECONDARY)
-        subtitle_rect = subtitle_text.get_rect(center=(WINDOW_WIDTH // 2, 75))
+        subtitle_rect = subtitle_text.get_rect(midleft=(130, 75))
         self.screen.blit(subtitle_text, subtitle_rect)
         
         # Logo
@@ -363,8 +372,8 @@ class HarmonieApp:
             
             # Réponse de Harmonie (simulée)
             responses = [
-                "Jecomprends votre demande. Laissez-moi consulter mes sortilèges...",
-                "Excellente question ! Permettez-moi de kanaliser mon énergie arcanique...",
+                "Je comprends votre demande. Laissez-moi consulter mes sortilèges...",
+                "Excellente question ! Permettez-moi de canaliser mon énergie arcanique...",
                 "Je sens une réponse dans les étoiles... Un instant...",
                 "Votre requête résonne avec ma magie intérieure. Voici ma réponse...",
             ]
