@@ -11,6 +11,7 @@ import threading
 import webbrowser
 import re
 import os
+import platform
 from ui.mystical_theme import Fonts, Draw, ThemeA, ThemeB
 from ui.icons import load_all_icons
 from harmonie_connectors.ollama_client import generate, healthcheck, close as close_ollama
@@ -292,7 +293,11 @@ class HarmonieApp:
                 if math_result is not None:
                     reply = math_result["response"]
                 else:
-                    prompt = self.reasoning.get_enhanced_prompt(user_text)
+                    environment = (
+                        f"OS={platform.system()}; Ollama={'ok' if self.ollama_ok else 'indisponible'}; "
+                        "outils=maths,code,voix"
+                    )
+                    prompt = self.reasoning.get_enhanced_prompt(user_text, environment=environment)
                     result = generate(
                         prompt,
                         system=self.reasoning.system_prompt,

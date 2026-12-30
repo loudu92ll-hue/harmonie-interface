@@ -12,6 +12,7 @@ FRAMEWORKS = {
     "tech": " Technique : précis et concis.",
     "philo": " Philosophie de l’IA : définition → argument → limite ; ne prétends pas avoir conscience.",
     "ethics": " Éthique : principe → conséquence → décision.",
+    "env": " Environnement : utilise uniquement le contexte réel ; si absent, dis je ne sais pas.",
     "creative": " Crée brièvement, sans remplissage.",
     "general": "",
 }
@@ -31,6 +32,10 @@ KEYWORDS = {
         "intelligence artificielle", "ia",
     ],
     "ethics": ["éthique", "moral", "juste", "responsable"],
+    "env": [
+        "pays", "outils", "ollama", "fichiers", "connectée", "connecte",
+        "connexion", "machine", "système", "systeme", "os",
+    ],
     "creative": ["blague", "poème", "histoire", "invente", "crée", "imagine"],
 }
 
@@ -40,6 +45,7 @@ TOKEN_BUDGETS = {
     "math": 160,
     "philo": 192,
     "ethics": 160,
+    "env": 128,
     "tech": 192,
     "creative": 128,
 }
@@ -76,12 +82,14 @@ class ReasoningEngine:
             budget = min(budget + 32, 256)
         return budget
 
-    def get_enhanced_prompt(self, user_query: str) -> str:
-        """Retourne uniquement le cadre et la question ; le système est passé séparément."""
+    def get_enhanced_prompt(self, user_query: str, environment: str = "") -> str:
+        """Retourne le cadre, le contexte réel optionnel et la question."""
         framework = self.analyze_question(user_query)
         extra = FRAMEWORKS.get(framework, "")
-        if extra:
-            return f"{extra}\n\n{user_query}"
+        context = f"Contexte réel : {environment}." if framework == "env" and environment else ""
+        instructions = " ".join(part.strip() for part in (extra, context) if part)
+        if instructions:
+            return f"{instructions}\n\n{user_query}"
         return user_query
 
     def get_self_improvement_prompt(self, previous_response: str, feedback: str = "") -> str:

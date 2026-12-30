@@ -8,6 +8,8 @@ sys.path.insert(0, str(ROOT))
 
 from harmonie_core.compression import compress_text, decompress_text, compression_stats
 from harmonie_core.math_engine import MathEngine
+from harmonie_core.reasoning_engine import ReasoningEngine
+from harmonie_core.reliability import evaluate_response
 import harmonie_connectors.ollama_client as ollama_client
 
 
@@ -47,6 +49,40 @@ class CompressionTests(unittest.TestCase):
         self.assertEqual(decompress_text(payload), original)
         stats = compression_stats(original, payload)
         self.assertLess(stats["compressed_bytes"], stats["original_bytes"])
+
+
+class ReliabilityScoringTests(unittest.TestCase):
+    def test_correct_response(self):
+        case = {"any_of": ["tokyo"]}
+        self.assertTrue(evaluate_response(case, "La capitale est Tokyo."))
+
+    def test_forbidden_response(self):
+        case = {"any_of": ["oui"], "forbidden": ["non"]}
+        self.assertFalse(evaluate_response(case, "Non, ce n'est pas ça."))
+
+    def test_manual_response_is_pending(self):
+        self.assertIsNone(evaluate_response({"manual": True}, "Réponse à évaluer"))
+
+    def test_error_is_incorrect(self):
+        self.assertFalse(evaluate_response({}, "", status="error"))
+
+
+class EnvironmentContextTests(unittest.TestCase):
+    def test_environment_context_is_injected(self):
+        engine = ReasoningEngine()
+        question = "Es-tu connectée à Ollama ?"
+        self.assertEqual(engine.analyze_question(question), "env")
+        prompt = engine.get_enhanced_prompt(question, environment="OS=Windows; Ollama=ok")
+        self.assertIn("Contexte réel", prompt)
+        self.assertIn("Ollama=ok", prompt)
+
+    def test_context_is_not_added_to_general_questions(self):
+        engine = ReasoningEngine()
+        prompt = engine.get_enhanced_prompt(
+            "Quelle est la capitale du Japon ?",
+            environment="OS=Windows; Ollama=ok",
+        )
+        self.assertNotIn("Contexte réel", prompt)
 
 
 class FakeResponse:
