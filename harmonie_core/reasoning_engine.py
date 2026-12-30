@@ -1,91 +1,95 @@
 """
 Harmonie - Moteur de raisonnement
-Frameworks inspirés MIT/Oxford — prompts COURTS pour Ollama
+Frameworks courts pour les mathématiques, la logique et la philosophie de l’IA.
 """
+import re
 
-# === PROMPT SYSTÈME MINIMAL ===
-SYSTEM_PROMPT = """Tu es Harmonie, assistante IA. Réponds clairement en français."""
-
-# === FRAMEWORKS DE RAISONNEMENT (courts) ===
-# Inspirés des méthodes MIT (pensée computationnelle) et Oxford (rigueur philosophique)
+SYSTEM_PROMPT = "Tu es Harmonie. Réponds en français, directement, sans inventer."
 
 FRAMEWORKS = {
-    # Pensée computationnelle (MIT)
-    "math": " Raisonne étape par étape avec des notations mathématiques.",
-    "logic": " Applique la logique formelle : prémisses → conclusion.",
-    "tech": " Sois technique et précise.",
-    
-    # Rigor philosophique (Oxford)
-    "philo": " Analyse avec rigueur : définitions, arguments, nuances.",
-    "ethics": " Considère les implications éthiques.",
-    
-    # Général
+    "math": " Maths : résultat → formule → vérification. Notations : f(x), lim, ∑, ∂f/∂x, P(A|B)=P(A∩B)/P(B).",
+    "logic": " Logique : prémisses → conclusion ; vérifie la validité.",
+    "tech": " Technique : précis et concis.",
+    "philo": " Philosophie de l’IA : définition → argument → limite ; ne prétends pas avoir conscience.",
+    "ethics": " Éthique : principe → conséquence → décision.",
+    "creative": " Crée brièvement, sans remplissage.",
     "general": "",
-    "creative": " Sois créative et originale.",
 }
 
-# Mots-clés pour détection de contexte
 KEYWORDS = {
-    "math": ["math", "calcul", "probabilité", "formule", "équation", "théorème", "algorithme"],
-    "logic": ["logique", "démonstration", "prouver", "si... alors", "conséquence"],
+    "math": [
+        "math", "calcul", "probabilité", "formule", "équation", "théorème",
+        "algorithme", "résolue", "combien", "secondes", "minutes", "heures",
+    ],
+    "logic": [
+        "logique", "démonstration", "prouver", "conséquence", "si tous",
+        "prochain nombre", "séquence", "mammifère",
+    ],
     "tech": ["code", "python", "programme", "api", "docker", "algorithm", "technique"],
-    "philo": ["conscience", "existence", "liberté", "sens", "réalité", "être", "néant"],
-    "ethics": ["éthique", "moral", "juste", "bien", "mal", "responsable"],
+    "philo": [
+        "conscience", "existence", "liberté", "sens", "réalité", "être", "néant",
+        "intelligence artificielle", "ia",
+    ],
+    "ethics": ["éthique", "moral", "juste", "responsable"],
     "creative": ["blague", "poème", "histoire", "invente", "crée", "imagine"],
+}
+
+TOKEN_BUDGETS = {
+    "general": 96,
+    "logic": 128,
+    "math": 160,
+    "philo": 192,
+    "ethics": 160,
+    "tech": 192,
+    "creative": 128,
 }
 
 
 class ReasoningEngine:
-    """Moteur de raisonnement avec frameworks MIT/Oxford"""
-    
+    """Sélectionne un cadre de raisonnement et un budget de tokens."""
+
     def __init__(self):
-        pass
-    
+        self.system_prompt = SYSTEM_PROMPT
+
+    @staticmethod
+    def _contains_keyword(text: str, keyword: str) -> bool:
+        pattern = r"(?<!\w)" + re.escape(keyword) + r"(?!\w)"
+        return re.search(pattern, text, re.IGNORECASE) is not None
+
     def analyze_question(self, question: str) -> str:
-        """Détermine le framework approprié"""
         q = question.lower()
-        
-        # Scorer chaque framework
         scores = {}
         for framework, keywords in KEYWORDS.items():
-            score = sum(1 for kw in keywords if kw in q)
-            if score > 0:
+            score = sum(1 for keyword in keywords if self._contains_keyword(q, keyword))
+            if score:
                 scores[framework] = score
-        
         if not scores:
             return "general"
-        
-        # Retourner le framework avec le meilleur score
         return max(scores, key=scores.get)
-    
+
+    def get_token_budget(self, question: str) -> int:
+        framework = self.analyze_question(question)
+        budget = TOKEN_BUDGETS.get(framework, 96)
+        if framework == "general" and len(question) < 60:
+            return 64
+        if len(question) > 240:
+            budget = min(budget + 32, 256)
+        return budget
+
     def get_enhanced_prompt(self, user_query: str) -> str:
-        """
-        Retourne un prompt COURT avec framework optionnel.
-        CRITICAL: Ne PAS surcharger — Ollama répète sinon les instructions.
-        """
+        """Retourne uniquement le cadre et la question ; le système est passé séparément."""
         framework = self.analyze_question(user_query)
         extra = FRAMEWORKS.get(framework, "")
-        
-        # Prompt COURT : system + framework (si applicable) + question
         if extra:
-            return f"{SYSTEM_PROMPT}{extra}\n\n{user_query}"
-        return f"{SYSTEM_PROMPT}\n\n{user_query}"
-    
-    def get_self_improvement_prompt(self, previous_response: str, feedback: str = "") -> str:
-        """
-        Génère un prompt pour que l'IA s'auto-améliore.
-        Utilisé quand l'utilisateur donne un feedback.
-        """
-        return f"""Tu es Harmonie. Voici ta réponse précédente :
-"{previous_response[:200]}"
+            return f"{extra}\n\n{user_query}"
+        return user_query
 
-Améliore cette réponse en la rendant plus claire, précise et utile.
-{feedback}"""
+    def get_self_improvement_prompt(self, previous_response: str, feedback: str = "") -> str:
+        return f"Améliore cette réponse en français, sans inventer : {previous_response[:160]}\n{feedback}"
 
 
 if __name__ == "__main__":
     engine = ReasoningEngine()
-    
     test_questions = [
         "Quelle est la capitale de la France ?",
         "Explique la théorie de l'évolution",
@@ -94,10 +98,8 @@ if __name__ == "__main__":
         "Génère du code Python",
         "Raconte-moi une blague",
     ]
-    
-    for q in test_questions:
-        framework = engine.analyze_question(q)
-        prompt = engine.get_enhanced_prompt(q)
-        print(f"\nQ: {q}")
-        print(f"  Framework: {framework}")
-        print(f"  Prompt: {prompt[:80]}...")
+    for question in test_questions:
+        framework = engine.analyze_question(question)
+        print(f"\nQ: {question}")
+        print(f"  Framework: {framework} | tokens: {engine.get_token_budget(question)}")
+        print(f"  Prompt: {engine.get_enhanced_prompt(question)}")

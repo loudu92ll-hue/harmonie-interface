@@ -287,7 +287,11 @@ class HarmonieApp:
                     reply = f"Erreur : {result.get('error')}"
             else:
                 prompt = self.reasoning.get_enhanced_prompt(user_text)
-                result = generate(prompt)
+                result = generate(
+                    prompt,
+                    system=self.reasoning.system_prompt,
+                    max_tokens=self.reasoning.get_token_budget(user_text),
+                )
                 reply = result["response"] if result["status"] == "ok" else f"Erreur : {result.get('error')}"
         except Exception as e:
             reply = f"Erreur : {str(e)}"

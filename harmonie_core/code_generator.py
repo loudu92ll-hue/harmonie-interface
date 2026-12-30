@@ -16,6 +16,10 @@ CODE_TRIGGERS = [
     "script python",
     "fonction python",
     "classe python",
+    "écris une fonction",
+    "crée une fonction",
+    "développe une fonction",
+    "code source",
 ]
 
 
@@ -35,11 +39,7 @@ def extract_code_spec(text: str) -> str:
 
 # === PROMPTS DE GÉNÉRATION DE CODE ===
 
-CODE_SYSTEM_PROMPT = """Tu es un expert en programmation Python.
-Tu génères du code Python propre, bien commenté et fonctionnel.
-Tu Respectes les meilleures pratiques (PEP 8).
-Tu fournis toujours le code complet et exécutable.
-"""
+CODE_SYSTEM_PROMPT = "Tu es un expert Python. Réponds uniquement avec du code exécutable, sans explication ni exemple."
 
 
 def generate_code(spec: str) -> dict:
@@ -47,18 +47,10 @@ def generate_code(spec: str) -> dict:
     Génère du code Python à partir d'une specification.
     Retourne un dict avec le code et des métadonnées.
     """
-    prompt = f"""Génère du code Python pour : {spec}
+    prompt = f"Génère du code Python pour : {spec}\n\nCode Python :"
 
-Fournis :
-1. Le code complet et exécutable
-2. Des commentaires expliquant le code
-3. Un exemple d'utilisation
-
-Code Python :
-"""
-    
     try:
-        result = generate(prompt, system=CODE_SYSTEM_PROMPT)
+        result = generate(prompt, system=CODE_SYSTEM_PROMPT, max_tokens=512)
         if result["status"] == "ok":
             code = result["response"]
             
@@ -70,6 +62,11 @@ Code Python :
                 "code": code_block or code,
                 "raw_response": code,
                 "elapsed_s": result.get("elapsed_s", 0),
+                "max_tokens": result.get("max_tokens"),
+                "prompt_tokens": result.get("prompt_tokens"),
+                "completion_tokens": result.get("completion_tokens"),
+                "total_tokens": result.get("total_tokens"),
+                "tokens_per_second": result.get("tokens_per_second"),
             }
         else:
             return {

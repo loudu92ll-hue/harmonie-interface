@@ -59,9 +59,15 @@ def healthcheck() -> Dict[str, Any]:
         return {"status": "error", "error": str(e)}
 
 
-def generate(prompt: str, model: str = DEFAULT_MODEL, system: str = SYSTEM_PROMPT) -> Dict[str, Any]:
-    """Génère une réponse avec paramètres optimisés pour la vitesse"""
+def generate(
+    prompt: str,
+    model: str = DEFAULT_MODEL,
+    system: str = SYSTEM_PROMPT,
+    max_tokens: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Génère une réponse avec un budget de tokens adapté."""
     start_time = time.time()
+    token_limit = max_tokens if max_tokens is not None else MAX_TOKENS
     
     try:
         client = _get_client()
@@ -73,7 +79,7 @@ def generate(prompt: str, model: str = DEFAULT_MODEL, system: str = SYSTEM_PROMP
                 "system": system,
                 "stream": False,
                 "options": {
-                    "num_predict": MAX_TOKENS,
+                    "num_predict": token_limit,
                     "temperature": TEMPERATURE,
                     "top_p": 0.9,
                     "top_k": 40,
@@ -85,11 +91,25 @@ def generate(prompt: str, model: str = DEFAULT_MODEL, system: str = SYSTEM_PROMP
         data = response.json()
         
         elapsed = time.time() - start_time
+        prompt_tokens = data.get("prompt_eval_count")
+        completion_tokens = data.get("eval_count")
+        total_tokens = None
+        if prompt_tokens is not None or completion_tokens is not None:
+            total_tokens = (prompt_tokens or 0) + (completion_tokens or 0)
+        tokens_per_second = None
+        eval_duration = data.get("eval_duration")
+        if completion_tokens and eval_duration:
+            tokens_per_second = round(completion_tokens * 1e9 / eval_duration, 2)
         return {
             "status": "ok",
             "response": data.get("response", "").strip(),
             "elapsed_s": round(elapsed, 2),
             "model": model,
+            "max_tokens": token_limit,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": total_tokens,
+            "tokens_per_second": tokens_per_second,
         }
     except httpx.TimeoutException:
         return {"status": "error", "error": "Timeout", "elapsed_s": round(time.time() - start_time, 2)}
