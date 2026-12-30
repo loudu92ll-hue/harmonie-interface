@@ -1,6 +1,6 @@
 """
-Harmonie - Interface avec Double Thème
-Thème A : Dark Glassmorphism | Thème B : Light Editorial
+Harmonie - Application (version zéro)
+Simple, propre, basée sur la maquette de référence
 """
 import pygame
 import sys
@@ -10,7 +10,7 @@ import threading
 import webbrowser
 import re
 import os
-from ui.mystical_theme import Fonts, ThemeDrawer, ThemeA, ThemeB
+from ui.mystical_theme import Fonts, Draw, ThemeA, ThemeB
 from harmonie_connectors.ollama_client import generate, healthcheck, close as close_ollama
 from harmonie_core.voice_modulator import HarmonieVoice
 from harmonie_core.conversation_manager import ConversationManager
@@ -19,36 +19,28 @@ from harmonie_core.settings_manager import SettingsManager
 from harmonie_core.reasoning_engine import ReasoningEngine
 from harmonie_core.code_generator import is_code_request, generate_code, save_code_to_file
 
-MIN_WIDTH = 800
-MIN_HEIGHT = 600
+MIN_W, MIN_H = 800, 600
 FPS = 60
 
-# === BOUTON SIMPLE ===
+# === BOUTON ===
 
-class SimpleButton:
+class Btn:
     def __init__(self, rect, text, callback=None, primary=False):
         self.rect = rect
         self.text = text
         self.callback = callback
         self.primary = primary
         self.hovered = False
-        self.font = Fonts.get(13, bold=primary)
     
     def draw(self, surface, theme):
-        if self.primary:
-            ThemeDrawer.primary_button(surface, self.rect, self.text, theme, self.font)
-        else:
-            ThemeDrawer.secondary_button(surface, self.rect, self.text, theme, self.font)
+        Draw.button(surface, self.rect, self.text, theme, self.primary)
     
-    def is_clicked(self, pos):
+    def clicked(self, pos):
         return self.rect.collidepoint(pos)
-    
-    def update_hover(self, pos):
-        self.hovered = self.is_clicked(pos)
 
 # === SIDEBAR ITEM ===
 
-class SidebarItem:
+class SideItem:
     def __init__(self, rect, icon, label, callback=None):
         self.rect = rect
         self.icon = icon
@@ -56,14 +48,32 @@ class SidebarItem:
         self.callback = callback
     
     def draw(self, surface, theme, active=False):
-        ThemeDrawer.sidebar_item(surface, self.rect, self.icon, self.label, theme, active)
+        # Icône
+        icon_size = 28
+        icon_rect = pygame.Rect(self.rect.x + (self.rect.width - icon_size)//2, self.rect.y + 5, icon_size, icon_size)
+        if theme.name == "A":
+            pygame.draw.circle(surface, theme.BUTTON_BG if hasattr(theme, 'BUTTON_BG') else (40,40,55), icon_rect.center, icon_size//2)
+            pygame.draw.circle(surface, theme.BORDER, icon_rect.center, icon_size//2, 1)
+        else:
+            pygame.draw.rect(surface, theme.PANEL, icon_rect, border_radius=4)
+            pygame.draw.rect(surface, theme.BORDER, icon_rect, 1, border_radius=4)
+        
+        # Texte icône
+        icon_font = Fonts.get(14)
+        icon_surf = icon_font.render(self.icon, True, theme.TEXT if active else theme.TEXT_DIM)
+        surface.blit(icon_surf, icon_surf.get_rect(center=icon_rect.center))
+        
+        # Label
+        label_font = Fonts.get(11)
+        label_surf = label_font.render(self.label, True, theme.TEXT if active else theme.TEXT_DIM)
+        surface.blit(label_surf, label_surf.get_rect(midtop=(self.rect.centerx, self.rect.y + icon_size + 8)))
     
-    def is_clicked(self, pos):
+    def clicked(self, pos):
         return self.rect.collidepoint(pos)
 
 # === MESSAGE ===
 
-class ChatMessage:
+class Msg:
     def __init__(self, text, is_user=True, msg_id=None):
         self.text = text
         self.is_user = is_user
@@ -72,26 +82,26 @@ class ChatMessage:
         self.links = re.findall(r'https?://\S+', text)
         self.link_rects = []
     
-    def draw(self, surface, x, y, theme, max_width=500):
+    def draw(self, surface, x, y, theme, max_w=500):
         self.link_rects = []
-        height = ThemeDrawer.message_bubble(surface, x, y, self.text, self.is_user, theme, self.font, max_width)
+        h = Draw.message(surface, x, y, self.text, self.is_user, theme, self.font, max_w)
         
         # Liens
         if self.links:
-            link_font = Fonts.get(11)
-            link_y = y + height - 10
+            lf = Fonts.get(11)
+            ly = y + h - 10
             for i, link in enumerate(self.links):
-                link_text = f"🔗 {link[:25]}{'...' if len(link) > 25 else ''}"
-                link_surf = link_font.render(link_text, True, theme.ACCENT)
-                link_rect = link_surf.get_rect(topleft=(x + 45, link_y + i * 14))
-                surface.blit(link_surf, link_rect)
-                self.link_rects.append((link_rect, link))
+                lt = f"🔗 {link[:25]}{'...' if len(link) > 25 else ''}"
+                ls = lf.render(lt, True, theme.ACCENT)
+                lr = ls.get_rect(topleft=(x + 45, ly + i * 14))
+                surface.blit(ls, lr)
+                self.link_rects.append((lr, link))
         
-        return height
+        return h
     
-    def check_link_click(self, pos):
-        for rect, link in self.link_rects:
-            if rect.collidepoint(pos):
+    def check_link(self, pos):
+        for r, link in self.link_rects:
+            if r.collidepoint(pos):
                 return link
         return None
 
@@ -102,12 +112,10 @@ class HarmonieApp:
         pygame.init()
         
         self.settings = SettingsManager()
-        
-        # Thème actif (A ou B)
         self.theme_name = self.settings.get("theme", "A")
-        self.theme = ThemeDrawer.get_theme(self.theme_name)
+        self.theme = Draw.get_theme(self.theme_name)
         
-        # Taille fixe + centrage
+        # Taille + centrage
         w, h = 1000, 700
         info = pygame.display.Info()
         x = (info.current_w - w) // 2
@@ -118,12 +126,12 @@ class HarmonieApp:
         pygame.display.set_caption("Harmonie - Assistant IA")
         self.clock = pygame.time.Clock()
         self.running = True
-        self.time_offset = 0
+        self.t = 0
         
         # Composants
         self.voice = HarmonieVoice()
         self.voice.set_profile(self.settings.get("voice_profile", "chaleureuse"))
-        self.conv_mgr = ConversationManager()
+        self.conv = ConversationManager()
         self.stt = SpeechToText()
         self.reasoning = ReasoningEngine()
         
@@ -133,97 +141,77 @@ class HarmonieApp:
         self.input_active = False
         self.mic_active = False
         self.is_recording = False
-        self.ollama_status = healthcheck()
-        self.active_sidebar = "agents"
+        self.ollama_ok = healthcheck().get("status") == "ok"
+        self.active_side = "agents"
         
         self._load_history()
         self.layout()
     
     def _load_history(self):
-        history = self.conv_mgr.get_messages(limit=10)
+        history = self.conv.get_messages(limit=10)
         for i, msg in enumerate(history):
-            is_user = msg["role"] == "user"
-            self.messages.append(ChatMessage(msg["content"], is_user=is_user, msg_id=i))
+            self.messages.append(Msg(msg["content"], is_user=(msg["role"]=="user"), msg_id=i))
         if not self.messages:
             welcome = "Bonjour ! Comment puis-je vous aider aujourd'hui ?"
-            self.messages.append(ChatMessage(welcome, is_user=False, msg_id=0))
-            self.conv_mgr.add_message("assistant", welcome)
+            self.messages.append(Msg(welcome, is_user=False, msg_id=0))
+            self.conv.add_message("assistant", welcome)
     
     def layout(self):
         w, h = self.screen.get_size()
-        theme = self.theme
         
         # Header
-        self.header_rect = pygame.Rect(15, 15, w - 30, 60)
+        self.header = pygame.Rect(15, 15, w - 30, 60)
         
-        # Sidebar (verticale à gauche)
-        sidebar_width = 90
-        self.sidebar_rect = pygame.Rect(15, 85, sidebar_width, h - 170)
-        item_h = 70
-        item_sp = 5
-        self.sidebar_items = [
-            SidebarItem(pygame.Rect(20, 90, sidebar_width - 10, item_h), "👤", "Agents", 
-                        callback=lambda: self.set_sidebar("agents")),
-            SidebarItem(pygame.Rect(20, 90 + item_h + item_sp, sidebar_width - 10, item_h), "🕐", "Historique",
-                        callback=lambda: self.set_sidebar("historique")),
-            SidebarItem(pygame.Rect(20, 90 + 2*(item_h + item_sp), sidebar_width - 10, item_h), "⚙️", "Paramètres",
-                        callback=lambda: self.set_sidebar("params")),
-            SidebarItem(pygame.Rect(20, 90 + 3*(item_h + item_sp), sidebar_width - 10, item_h), "⏻", "Système",
-                        callback=lambda: self.set_sidebar("system")),
+        # Sidebar
+        sw = 90
+        self.sidebar = pygame.Rect(15, 85, sw, h - 170)
+        ih, isp = 70, 5
+        self.side_items = [
+            SideItem(pygame.Rect(20, 90, sw-10, ih), "👤", "Agents", lambda: self.set_side("agents")),
+            SideItem(pygame.Rect(20, 90+ih+isp, sw-10, ih), "🕐", "Historique", lambda: self.set_side("historique")),
+            SideItem(pygame.Rect(20, 90+2*(ih+isp), sw-10, ih), "⚙️", "Paramètres", lambda: self.set_side("params")),
+            SideItem(pygame.Rect(20, 90+3*(ih+isp), sw-10, ih), "⏻", "Système", lambda: self.set_side("system")),
         ]
         
-        # Zone de chat
-        chat_x = sidebar_width + 25
-        chat_width = w - chat_x - 15
-        chat_height = h - 170
-        self.chat_rect = pygame.Rect(chat_x, 85, chat_width, chat_height)
+        # Chat
+        cx = sw + 25
+        self.chat = pygame.Rect(cx, 85, w - cx - 15, h - 170)
         
-        # Zone de saisie
-        input_y = h - 80
-        input_height = 50
-        self.input_rect = pygame.Rect(chat_x, input_y, chat_width - 200, input_height)
+        # Input
+        iy = h - 80
+        self.input_rect = pygame.Rect(cx, iy, w - cx - 215, 50)
+        self.mic_rect = pygame.Rect(w - 190, iy + 7, 35, 35)
+        self.enter_rect = pygame.Rect(w - 145, iy + 7, 80, 35)
+        self.send_btn = Btn(pygame.Rect(w - 55, iy + 7, 45, 35), "Valider", self.send_message, primary=True)
         
-        # Boutons de saisie
-        btn_y = input_y + 5
-        self.mic_btn_rect = pygame.Rect(w - 190, btn_y, 35, 35)
-        self.enter_btn_rect = pygame.Rect(w - 145, btn_y, 80, 35)
-        self.send_btn = SimpleButton(
-            pygame.Rect(w - 55, btn_y, 45, 35),
-            "Valider", callback=self.send_message, primary=True
-        )
+        # Bouton thème
+        self.theme_btn = pygame.Rect(w - 100, 25, 80, 30)
         
-        # Bouton changement de thème (en haut à droite du header)
-        self.theme_btn_rect = pygame.Rect(w - 100, 25, 80, 30)
-        
-        # Barre de statut
-        self.status_rect = pygame.Rect(15, h - 40, w - 30, 25)
+        # Statut
+        self.status = pygame.Rect(15, h - 40, w - 30, 25)
     
-    def set_sidebar(self, name: str):
-        self.active_sidebar = name
+    def set_side(self, name):
+        self.active_side = name
         if name == "params":
-            # Changer de thème
-            self.theme_name = "B" if self.theme_name == "A" else "A"
-            self.theme = ThemeDrawer.get_theme(self.theme_name)
-            self.settings.set("theme", self.theme_name)
-            self.voice.speak(f"Thème {self.theme_name} activé.", add_personality=False)
+            self.toggle_theme()
         elif name == "agents":
             self.voice.speak("Agents actifs.", add_personality=False)
         elif name == "historique":
-            self.voice.speak("Historique des conversations.", add_personality=False)
-        elif name == "system":
+            self.voice.speak("Historique.", add_personality=False)
+        else:
             self.voice.speak("Système.", add_personality=False)
     
     def toggle_theme(self):
         self.theme_name = "B" if self.theme_name == "A" else "A"
-        self.theme = ThemeDrawer.get_theme(self.theme_name)
+        self.theme = Draw.get_theme(self.theme_name)
         self.settings.set("theme", self.theme_name)
-        self.voice.speak(f"Thème {self.theme_name} activé.", add_personality=False)
+        self.voice.speak(f"Thème {self.theme_name}.", add_personality=False)
     
     def toggle_mic(self):
         if self.is_recording:
             self.is_recording = False
             self.mic_active = False
-            threading.Thread(target=self._process_recording, daemon=True).start()
+            threading.Thread(target=self._process_rec, daemon=True).start()
         else:
             self.is_recording = True
             self.mic_active = True
@@ -235,9 +223,9 @@ class HarmonieApp:
         if self.is_recording:
             self.is_recording = False
             self.mic_active = False
-            threading.Thread(target=self._process_recording, daemon=True).start()
+            threading.Thread(target=self._process_rec, daemon=True).start()
     
-    def _process_recording(self):
+    def _process_rec(self):
         audio = self.stt.stop_recording()
         if audio:
             text = self.stt.transcribe(audio)
@@ -253,14 +241,14 @@ class HarmonieApp:
         self.input_text = ""
         self.input_active = False
         
-        self.messages.append(ChatMessage(text, is_user=True, msg_id=len(self.messages)))
-        self.conv_mgr.add_message("user", text)
+        self.messages.append(Msg(text, is_user=True, msg_id=len(self.messages)))
+        self.conv.add_message("user", text)
         
         threading.Thread(target=self._ask, args=(text,), daemon=True).start()
     
-    def _ask(self, user_text: str):
-        thinking_id = f"thinking_{time.time()}"
-        self.messages.append(ChatMessage("Je réfléchis...", is_user=False, msg_id=thinking_id))
+    def _ask(self, user_text):
+        tid = f"thinking_{time.time()}"
+        self.messages.append(Msg("Je réfléchis...", is_user=False, msg_id=tid))
         
         try:
             if is_code_request(user_text):
@@ -278,9 +266,9 @@ class HarmonieApp:
         except Exception as e:
             reply = f"Erreur : {str(e)}"
         
-        self.messages = [m for m in self.messages if m.msg_id != thinking_id]
-        self.messages.append(ChatMessage(reply, is_user=False, msg_id=f"resp_{time.time()}"))
-        self.conv_mgr.add_message("assistant", reply, {})
+        self.messages = [m for m in self.messages if m.msg_id != tid]
+        self.messages.append(Msg(reply, is_user=False, msg_id=f"resp_{time.time()}"))
+        self.conv.add_message("assistant", reply, {})
         
         w, h = self.screen.get_size()
         self.settings.set("window_width", w)
@@ -290,122 +278,115 @@ class HarmonieApp:
     
     def draw_header(self):
         theme = self.theme
-        ThemeDrawer.panel(self.screen, self.header_rect, theme, theme.RADIUS_PANEL)
+        Draw.panel(self.screen, self.header, theme)
         
         # Logo
-        logo_size = 36
-        logo_rect = pygame.Rect(self.header_rect.x + 15, self.header_rect.y + 12, logo_size, logo_size)
-        if theme.name == "Dark Glassmorphism":
-            pygame.draw.circle(self.screen, theme.ACCENT, logo_rect.center, logo_size // 2)
-            pygame.draw.circle(self.screen, theme.ACCENT_LIGHT, logo_rect.center, logo_size // 2, 2)
+        ls = 36
+        lr = pygame.Rect(self.header.x + 15, self.header.y + 12, ls, ls)
+        if theme.name == "A":
+            pygame.draw.circle(self.screen, theme.ACCENT, lr.center, ls//2)
+            pygame.draw.circle(self.screen, theme.ACCENT, lr.center, ls//2, 2)
         else:
-            pygame.draw.rect(self.screen, theme.ACCENT, logo_rect, border_radius=6)
+            pygame.draw.rect(self.screen, theme.ACCENT, lr, border_radius=6)
         
-        logo_font = Fonts.get(18, bold=True)
-        logo_surf = logo_font.render("H", True, (255, 255, 255))
-        self.screen.blit(logo_surf, logo_surf.get_rect(center=logo_rect.center))
+        lf = Fonts.get(18, bold=True)
+        ls_surf = lf.render("H", True, (255,255,255))
+        self.screen.blit(ls_surf, ls_surf.get_rect(center=lr.center))
         
         # Titre
-        title_font = Fonts.get(20, bold=True)
-        title = title_font.render("HARMONIE", True, theme.TEXT)
-        self.screen.blit(title, (logo_rect.right + 12, self.header_rect.y + 10))
+        tf = Fonts.get(20, bold=True)
+        title = tf.render("HARMONIE", True, theme.TEXT)
+        self.screen.blit(title, (lr.right + 12, self.header.y + 10))
         
         # Sous-titre
-        sub_font = Fonts.get(11)
-        if theme.name == "Dark Glassmorphism":
-            sub = sub_font.render("// Assistant IA", True, theme.TEXT_DIM)
+        sf = Fonts.get(11)
+        if theme.name == "A":
+            sub = sf.render("// Assistant IA", True, theme.TEXT_DIM)
+            info = sf.render("Latence: 24ms • Modèle: Harmonie-Pro", True, theme.TEXT_DIM)
+            self.screen.blit(info, (self.header.right - info.get_width() - 15, self.header.centery - 7))
         else:
-            sub = sub_font.render("Assistant IA v2.4", True, theme.TEXT_DIM)
-        self.screen.blit(sub, (logo_rect.right + 12, self.header_rect.y + 35))
+            sub = sf.render("Assistant IA v2.4", True, theme.TEXT_DIM)
+            # Dropdown
+            dr = pygame.Rect(self.header.right - 130, self.header.y + 15, 115, 30)
+            pygame.draw.rect(self.screen, theme.PANEL, dr, border_radius=6)
+            pygame.draw.rect(self.screen, theme.BORDER, dr, 1, border_radius=6)
+            dt = sf.render("👤 Agent Général ▼", True, theme.TEXT)
+            self.screen.blit(dt, dt.get_rect(center=dr.center))
         
-        # Infos latence (thème A) ou dropdown (thème B)
-        if theme.name == "Dark Glassmorphism":
-            info_font = Fonts.get(11)
-            info = info_font.render("Latence: 24ms • Modèle: Harmonie-Pro", True, theme.TEXT_DIM)
-            self.screen.blit(info, (self.header_rect.right - info.get_width() - 15, self.header_rect.centery - 7))
-        else:
-            # Bouton dropdown
-            drop_rect = pygame.Rect(self.header_rect.right - 130, self.header_rect.y + 15, 115, 30)
-            pygame.draw.rect(self.screen, theme.BUTTON_BG, drop_rect, border_radius=6)
-            pygame.draw.rect(self.screen, theme.BORDER, drop_rect, 1, border_radius=6)
-            drop_font = Fonts.get(12)
-            drop_text = drop_font.render("👤 Agent Général ▼", True, theme.TEXT)
-            self.screen.blit(drop_text, drop_text.get_rect(center=drop_rect.center))
+        self.screen.blit(sub, (lr.right + 12, self.header.y + 35))
         
-        # Bouton changement de thème
-        theme_font = Fonts.get(11)
-        theme_text = theme_font.render(f"Thème {self.theme_name}", True, theme.TEXT_DIM)
-        self.screen.blit(theme_text, theme_text.get_rect(midright=(self.theme_btn_rect.right, self.theme_btn_rect.centery)))
+        # Bouton thème
+        tb_f = Fonts.get(11)
+        tb_s = tb_f.render(f"Thème {self.theme_name}", True, theme.TEXT_DIM)
+        self.screen.blit(tb_s, tb_s.get_rect(midright=(self.theme_btn.right, self.theme_btn.centery)))
     
     def draw_sidebar(self):
         theme = self.theme
-        ThemeDrawer.panel(self.screen, self.sidebar_rect, theme, theme.RADIUS_PANEL)
-        
-        for item in self.sidebar_items:
-            active = (item.label.lower() == self.active_sidebar or 
-                      (self.active_sidebar == "params" and item.label == "Paramètres"))
+        Draw.panel(self.screen, self.sidebar, theme)
+        for item in self.side_items:
+            active = (item.label.lower() == self.active_side or 
+                      (self.active_side == "params" and item.label == "Paramètres"))
             item.draw(self.screen, theme, active)
     
     def draw_chat(self):
         theme = self.theme
-        ThemeDrawer.panel(self.screen, self.chat_rect, theme, theme.RADIUS_PANEL)
+        Draw.panel(self.screen, self.chat, theme)
         
-        y = self.chat_rect.y + 15
-        x_left = self.chat_rect.x + 15
-        x_right = self.chat_rect.right - 15
-        max_y = self.chat_rect.bottom - 15
-        max_w = self.chat_rect.width - 60
+        y = self.chat.y + 15
+        xl = self.chat.x + 15
+        xr = self.chat.right - 15
+        max_y = self.chat.bottom - 15
+        max_w = self.chat.width - 60
         
         for msg in self.messages[-8:]:
             if y > max_y - 60:
                 break
             if msg.is_user:
-                h = msg.draw(self.screen, x_right, y, theme, max_w)
+                h = msg.draw(self.screen, xr, y, theme, max_w)
             else:
-                h = msg.draw(self.screen, x_left, y, theme, max_w)
+                h = msg.draw(self.screen, xl, y, theme, max_w)
             y += h
     
     def draw_input(self):
         theme = self.theme
-        ThemeDrawer.input_area(self.screen, self.input_rect, theme, text=self.input_text, active=self.input_active)
+        Draw.input_box(self.screen, self.input_rect, theme, text=self.input_text, active=self.input_active)
         
         # Curseur
         if self.input_active and int(time.time() * 2) % 2 == 0:
-            font = Fonts.get(14)
+            f = Fonts.get(14)
             if self.input_text:
-                tw = font.size(self.input_text)[0]
+                tw = f.size(self.input_text)[0]
                 cx = self.input_rect.x + 12 + tw
             else:
                 cx = self.input_rect.x + 12
-            pygame.draw.line(self.screen, theme.ACCENT, (cx, self.input_rect.y + 8), (cx, self.input_rect.bottom - 8), 2)
+            pygame.draw.line(self.screen, theme.ACCENT, (cx, self.input_rect.y+8), (cx, self.input_rect.bottom-8), 2)
         
-        # Bouton micro
-        mic_color = theme.ENERGY if self.mic_active else theme.TEXT_DIM
-        pygame.draw.circle(self.screen, mic_color, self.mic_btn_rect.center, self.mic_btn_rect.width // 2)
-        mic_font = Fonts.get(10, bold=True)
-        mic_text = "STOP" if self.is_recording else "🎤"
-        mic_surf = mic_font.render(mic_text, True, (255, 255, 255) if self.mic_active else theme.TEXT)
-        self.screen.blit(mic_surf, mic_surf.get_rect(center=self.mic_btn_rect.center))
+        # Micro
+        mc = theme.ENERGY if self.mic_active else theme.TEXT_DIM
+        pygame.draw.circle(self.screen, mc, self.mic_rect.center, self.mic_rect.width//2)
+        mf = Fonts.get(10, bold=True)
+        mt = "STOP" if self.is_recording else "🎤"
+        ms = mf.render(mt, True, (255,255,255) if self.mic_active else theme.TEXT)
+        self.screen.blit(ms, ms.get_rect(center=self.mic_rect.center))
         
-        # Bouton Entrée/Sortie
-        ThemeDrawer.secondary_button(self.screen, self.enter_btn_rect, "Entrée / Sortie", theme)
+        # Entrée/Sortie
+        Draw.button(self.screen, self.enter_rect, "Entrée / Sortie", theme, primary=False)
         
-        # Bouton Valider
+        # Valider
         self.send_btn.draw(self.screen, theme)
     
     def draw_status(self):
         theme = self.theme
-        ollama = "En ligne" if self.ollama_status.get("status") == "ok" else "Hors ligne"
-        model = "Modèle local" if theme.name == "Dark Glassmorphism" else "Connecté"
+        ollama = "En ligne" if self.ollama_ok else "Hors ligne"
+        model = "Modèle local" if theme.name == "A" else "Connecté"
         text = f"Harmonie  |  {ollama}  •  {model}  |  {len(self.messages)} message{'s' if len(self.messages) > 1 else ''}"
-        font = Fonts.get(11)
-        t = font.render(text, True, theme.TEXT_DIM)
-        self.screen.blit(t, (self.status_rect.x + 5, self.status_rect.centery - 7))
+        f = Fonts.get(11)
+        ts = f.render(text, True, theme.TEXT_DIM)
+        self.screen.blit(ts, (self.status.x + 5, self.status.centery - 7))
     
     def handle_input(self, event):
         if event.type == pygame.VIDEORESIZE:
-            nw = max(MIN_WIDTH, event.w)
-            nh = max(MIN_HEIGHT, event.h)
+            nw, nh = max(MIN_W, event.w), max(MIN_H, event.h)
             self.screen = pygame.display.set_mode((nw, nh), pygame.RESIZABLE)
             self.layout()
             self.settings.set("window_width", nw)
@@ -414,31 +395,25 @@ class HarmonieApp:
         elif event.type == pygame.MOUSEBUTTONDOWN:
             pos = event.pos
             
-            # Sidebar items
-            for item in self.sidebar_items:
-                if item.is_clicked(pos) and item.callback:
+            for item in self.side_items:
+                if item.clicked(pos) and item.callback:
                     item.callback()
             
-            # Bouton changement de thème
-            if self.theme_btn_rect.collidepoint(pos):
+            if self.theme_btn.collidepoint(pos):
                 self.toggle_theme()
             
-            # Bouton envoyer
-            if self.send_btn.is_clicked(pos):
+            if self.send_btn.clicked(pos):
                 self.send_message()
             
-            # Bouton micro
-            if self.mic_btn_rect.collidepoint(pos):
+            if self.mic_rect.collidepoint(pos):
                 self.toggle_mic()
             
-            # Liens
             for msg in self.messages:
-                link = msg.check_link_click(pos)
+                link = msg.check_link(pos)
                 if link:
                     webbrowser.open(link)
                     break
             
-            # Zone de saisie
             if self.input_rect.collidepoint(pos):
                 self.input_active = True
             else:
@@ -456,18 +431,18 @@ class HarmonieApp:
     
     def run(self):
         while self.running:
-            self.time_offset += 0.016
+            self.t += 0.016
             
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     self.running = False
                 self.handle_input(event)
             
-            if int(self.time_offset) % 30 == 0:
-                self.ollama_status = healthcheck()
+            if int(self.t) % 30 == 0:
+                self.ollama_ok = healthcheck().get("status") == "ok"
             
             w, h = self.screen.get_size()
-            ThemeDrawer.background(self.screen, w, h, self.theme, self.time_offset)
+            Draw.bg(self.screen, w, h, self.theme, self.t)
             self.draw_header()
             self.draw_sidebar()
             self.draw_chat()
