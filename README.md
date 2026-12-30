@@ -64,6 +64,7 @@ python tests/test_media_ui.py
 python tests/test_stress.py
 python tests/test_profiles.py
 python tests/test_multimodal_reasoning.py
+python tests/test_scenarios.py
 python tests/test_reliability.py
 ```
 
@@ -106,3 +107,19 @@ Les fichiers `profile_report.txt` et `profile_report.json` sont générés à la
 ## Scénario perception + logique
 
 `tests/test_multimodal_reasoning.py` couvre un schéma technique, la récupération GraphRAG locale, l’ajustement des priors, la génération d’un plan JSON et sa validation. Le validateur Outlines est enfichable ; sans bibliothèque Outlines, le repli est le schéma strict local `action_plan.py`. Les tests du sandbox utilisent une perception et une génération factices ; un test réel nécessite un modèle de vision Ollama et un modèle de génération disponible.
+
+## Scénarios advanced
+
+La suite `tests/scenario_suite.py` couvre six situations : flux vidéo chaotique avec fps/jitter/mémoire, code architectural incohérent avec hallucinations, panne système avec plan de réparation sûr, débat éthique avec priors, trou de mémoire ciblé et résistance à la désinformation. Aucune réparation destructive n’est exécutée.
+
+```bash
+python tests/scenario_suite.py
+```
+
+Sous Windows :
+
+```powershell
+powershell -File tests/run_scenarios.ps1
+```
+
+Les rapports `scenario_report.txt` et `scenario_report.json` sont générés à la racine et le rapport texte s’ouvre dans Notepad sous Windows.
