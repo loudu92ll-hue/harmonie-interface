@@ -173,9 +173,11 @@ class HarmonieApp:
         # Header
         self.header = pygame.Rect(15, 15, w - 30, 60)
         
-        # Sidebar
+        # Sidebar : hauteur alignée sur le chat
         sw = 90
-        self.sidebar = pygame.Rect(15, 85, sw, h - 170)
+        chat_top = 85
+        chat_bottom = h - 105
+        self.sidebar = pygame.Rect(15, chat_top, sw, chat_bottom - chat_top)
         ih, isp = 70, 5
         self.side_items = [
             SideItem(pygame.Rect(20, 90, sw-10, ih), "user", "Agents", lambda: self.set_side("agents")),
@@ -186,11 +188,13 @@ class HarmonieApp:
         
         # Chat
         cx = sw + 25
-        self.chat = pygame.Rect(cx, 85, w - cx - 15, h - 170)
+        self.chat = pygame.Rect(cx, chat_top, w - cx - 15, chat_bottom - chat_top)
         
-        # Input (remonté pour laisser de la place à la barre de statut)
-        iy = h - 95
-        self.input_rect = pygame.Rect(cx, iy, w - cx - 215, 50)
+        # Zone de saisie : descendue et alignée à GAUCHE (tout à gauche)
+        iy = h - 75
+        input_x = 15
+        input_width = w - 30 - 200
+        self.input_rect = pygame.Rect(input_x, iy, input_width, 50)
         self.mic_rect = pygame.Rect(w - 190, iy + 7, 35, 35)
         self.enter_rect = pygame.Rect(w - 145, iy + 7, 80, 35)
         self.send_btn = Btn(pygame.Rect(w - 55, iy + 7, 45, 35), "Valider", self.send_message, primary=True)
@@ -334,9 +338,11 @@ class HarmonieApp:
             if y > max_y - 60:
                 break
             if msg.is_user:
-                h = msg.draw(self.screen, xr, y, theme, max_w)
-            else:
+                # Utilisateur : à GAUCHE
                 h = msg.draw(self.screen, xl, y, theme, max_w)
+            else:
+                # Harmonie : à DROITE
+                h = msg.draw(self.screen, xr, y, theme, max_w)
             y += h
     
     def draw_input(self):
