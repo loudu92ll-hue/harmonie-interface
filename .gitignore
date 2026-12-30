@@ -14,8 +14,7 @@ venv/
 .env
 .env.*
 
-# Pygame
-*.png
+# Médias (sauf dans assets/)
 *.jpg
 *.jpeg
 *.gif
@@ -23,3 +22,7 @@ venv/
 *.wav
 *.mp3
 *.ogg
+
+# PNG ignorés sauf assets/
+*.png
+!assets/*.png
