@@ -161,13 +161,11 @@ class HarmonieApp:
         self.layout()
     
     def _load_history(self):
-        history = self.conv.get_messages(limit=10)
-        for i, msg in enumerate(history):
-            self.messages.append(Msg(msg["content"], is_user=(msg["role"]=="user"), msg_id=i))
-        if not self.messages:
-            welcome = "Bonjour ! Comment puis-je vous aider aujourd'hui ?"
-            self.messages.append(Msg(welcome, is_user=False, msg_id=0))
-            self.conv.add_message("assistant", welcome)
+        # Ne PAS charger l'historique au démarrage — nouvelle session vide
+        # L'utilisateur veut une session fraîche à chaque ouverture
+        welcome = "Bonjour ! Comment puis-je vous aider aujourd'hui ?"
+        self.messages.append(Msg(welcome, is_user=False, msg_id=0))
+        self.conv.add_message("assistant", welcome)
     
     def layout(self):
         w, h = self.screen.get_size()
@@ -190,8 +188,8 @@ class HarmonieApp:
         cx = sw + 25
         self.chat = pygame.Rect(cx, 85, w - cx - 15, h - 170)
         
-        # Input
-        iy = h - 80
+        # Input (remonté pour laisser de la place à la barre de statut)
+        iy = h - 95
         self.input_rect = pygame.Rect(cx, iy, w - cx - 215, 50)
         self.mic_rect = pygame.Rect(w - 190, iy + 7, 35, 35)
         self.enter_rect = pygame.Rect(w - 145, iy + 7, 80, 35)
@@ -200,8 +198,8 @@ class HarmonieApp:
         # Bouton thème
         self.theme_btn = pygame.Rect(w - 100, 25, 80, 30)
         
-        # Statut
-        self.status = pygame.Rect(15, h - 40, w - 30, 25)
+        # Barre de statut (descendue, en bas de la fenêtre)
+        self.status = pygame.Rect(15, h - 30, w - 30, 20)
     
     def set_side(self, name):
         self.active_side = name
@@ -293,45 +291,26 @@ class HarmonieApp:
         theme = self.theme
         Draw.panel(self.screen, self.header, theme)
         
-        # Logo
-        ls = 36
-        lr = pygame.Rect(self.header.x + 15, self.header.y + 12, ls, ls)
+        # Titre centré : HARMONIE
+        title_font = Fonts.get(22, bold=True)
+        title = title_font.render("HARMONIE", True, theme.TEXT)
+        title_rect = title.get_rect(center=(self.screen.get_width()//2, self.header.y + 22))
+        self.screen.blit(title, title_rect)
+        
+        # Sous-titre centré : Assistant IA
+        sub_font = Fonts.get(12)
         if theme.name == "A":
-            pygame.draw.circle(self.screen, theme.ACCENT, lr.center, ls//2)
-            pygame.draw.circle(self.screen, theme.ACCENT, lr.center, ls//2, 2)
+            sub_text = "// Assistant IA"
         else:
-            pygame.draw.rect(self.screen, theme.ACCENT, lr, border_radius=6)
+            sub_text = "Assistant IA v2.4"
+        sub = sub_font.render(sub_text, True, theme.TEXT_DIM)
+        sub_rect = sub.get_rect(center=(self.screen.get_width()//2, self.header.y + 45))
+        self.screen.blit(sub, sub_rect)
         
-        lf = Fonts.get(18, bold=True)
-        ls_surf = lf.render("H", True, (255,255,255))
-        self.screen.blit(ls_surf, ls_surf.get_rect(center=lr.center))
-        
-        # Titre
-        tf = Fonts.get(20, bold=True)
-        title = tf.render("HARMONIE", True, theme.TEXT)
-        self.screen.blit(title, (lr.right + 12, self.header.y + 10))
-        
-        # Sous-titre
-        sf = Fonts.get(11)
-        if theme.name == "A":
-            sub = sf.render("// Assistant IA", True, theme.TEXT_DIM)
-            info = sf.render("Latence: 24ms • Modèle: Harmonie-Pro", True, theme.TEXT_DIM)
-            self.screen.blit(info, (self.header.right - info.get_width() - 15, self.header.centery - 7))
-        else:
-            sub = sf.render("Assistant IA v2.4", True, theme.TEXT_DIM)
-            # Dropdown
-            dr = pygame.Rect(self.header.right - 130, self.header.y + 15, 115, 30)
-            pygame.draw.rect(self.screen, theme.PANEL, dr, border_radius=6)
-            pygame.draw.rect(self.screen, theme.BORDER, dr, 1, border_radius=6)
-            dt = sf.render("👤 Agent Général ▼", True, theme.TEXT)
-            self.screen.blit(dt, dt.get_rect(center=dr.center))
-        
-        self.screen.blit(sub, (lr.right + 12, self.header.y + 35))
-        
-        # Bouton thème
-        tb_f = Fonts.get(11)
+        # Bouton changement de thème (discrètement en haut à droite)
+        tb_f = Fonts.get(10)
         tb_s = tb_f.render(f"Thème {self.theme_name}", True, theme.TEXT_DIM)
-        self.screen.blit(tb_s, tb_s.get_rect(midright=(self.theme_btn.right, self.theme_btn.centery)))
+        self.screen.blit(tb_s, tb_s.get_rect(midright=(self.header.right - 10, self.header.y + 15)))
     
     def draw_sidebar(self):
         theme = self.theme
@@ -374,13 +353,21 @@ class HarmonieApp:
                 cx = self.input_rect.x + 12
             pygame.draw.line(self.screen, theme.ACCENT, (cx, self.input_rect.y+8), (cx, self.input_rect.bottom-8), 2)
         
-        # Micro
-        mc = theme.ENERGY if self.mic_active else theme.TEXT_DIM
-        pygame.draw.circle(self.screen, mc, self.mic_rect.center, self.mic_rect.width//2)
-        mf = Fonts.get(10, bold=True)
-        mt = "STOP" if self.is_recording else "🎤"
-        ms = mf.render(mt, True, (255,255,255) if self.mic_active else theme.TEXT)
-        self.screen.blit(ms, ms.get_rect(center=self.mic_rect.center))
+        # Micro (avec icône et couleur)
+        mic_color = theme.ENERGY if self.mic_active else theme.TEXT_DIM
+        pygame.draw.circle(self.screen, mic_color, self.mic_rect.center, self.mic_rect.width//2)
+        pygame.draw.circle(self.screen, theme.BORDER, self.mic_rect.center, self.mic_rect.width//2, 1)
+        
+        # Icône micro dessinée (pas d'emoji)
+        cx, cy = self.mic_rect.center
+        if self.is_recording:
+            # Carré pour STOP
+            pygame.draw.rect(self.screen, (255,255,255), pygame.Rect(cx-5, cy-5, 10, 10))
+        else:
+            # Micro stylisé : rectangle + arc
+            pygame.draw.rect(self.screen, theme.TEXT, pygame.Rect(cx-3, cy-8, 6, 10), border_radius=2)
+            pygame.draw.arc(self.screen, theme.TEXT, pygame.Rect(cx-6, cy-4, 12, 12), 0, 3.14, 2)
+            pygame.draw.line(self.screen, theme.TEXT, (cx, cy+4), (cx, cy+8), 2)
         
         # Entrée/Sortie
         Draw.button(self.screen, self.enter_rect, "Entrée / Sortie", theme, primary=False)

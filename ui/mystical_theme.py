@@ -64,11 +64,50 @@ class ThemeB:
 
 class Fonts:
     _cache = {}
+    _font_path = None
+    
+    @staticmethod
+    def _get_font_path():
+        """Trouve une police TTF nette (Segoe UI sur Windows)"""
+        if Fonts._font_path is not None:
+            return Fonts._font_path
+        
+        import os
+        import platform
+        
+        if platform.system() == "Windows":
+            candidates = [
+                "C:/Windows/Fonts/segoeui.ttf",
+                "C:/Windows/Fonts/segoeuib.ttf",  # Bold
+            ]
+        else:
+            candidates = [
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                "/System/Library/Fonts/Helvetica.ttc",
+            ]
+        
+        for path in candidates:
+            if os.path.exists(path):
+                Fonts._font_path = path
+                return path
+        
+        return None  # Fallback sur police pygame par défaut
     
     @staticmethod
     def get(size, bold=False):
         key = (size, bold)
         if key not in Fonts._cache:
+            font_path = Fonts._get_font_path()
+            if font_path:
+                try:
+                    f = pygame.font.Font(font_path, size)
+                    if bold:
+                        f.set_bold(True)
+                    Fonts._cache[key] = f
+                    return f
+                except:
+                    pass
+            # Fallback sur police pygame par défaut
             f = pygame.font.Font(None, size)
             if bold:
                 f.set_bold(True)
