@@ -143,6 +143,7 @@ class Orchestrator:
                 return
             result = event["result"]
             result["response"] = accumulated
+            result["solver"] = "ollama"
             board.record("ollama")
             yield {"type": "done", "result": self._finalize(result, question, board)}
             return

@@ -61,6 +61,7 @@ python tests/test_ui_layout.py
 python tests/test_extended.py
 python tests/test_media_ui.py
 python tests/test_stress.py
+python tests/test_profiles.py
 python tests/test_reliability.py
 ```
 
@@ -77,3 +78,25 @@ python tests/test_stress.py --live
 ```
 
 Les rapports sont générés à la racine du projet. Sous Windows, ils s’ouvrent automatiquement dans le Bloc-notes ; la commande PowerShell équivalente est aussi affichée. Les tests multimédias réels dépendent des modèles et services locaux disponibles ; les tests du sandbox utilisent des doublures lorsque ces services sont absents.
+
+## Simulation des 50 profils
+
+La simulation utilise 50 profils fictifs avec nationalité, âge, genre et psychologie synthétiques. Elle contient 25 tests d’intégration et 25 questions générales, sans API payante :
+
+```bash
+python tests/profile_simulation.py
+```
+
+Sur Windows, le lanceur PowerShell est :
+
+```powershell
+powershell -File tests/run_profile_simulation.ps1
+```
+
+Pour utiliser Ollama et les services multimédias réellement configurés :
+
+```powershell
+powershell -File tests/run_profile_simulation.ps1 -Live
+```
+
+Les fichiers `profile_report.txt` et `profile_report.json` sont générés à la racine. Le rapport texte s’ouvre automatiquement dans Notepad sous Windows et sa commande PowerShell est affichée pour un copier-coller.
