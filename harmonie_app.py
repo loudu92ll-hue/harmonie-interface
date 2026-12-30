@@ -1,6 +1,7 @@
 """
-Harmonie - Application (version zéro — basée sur la maquette)
+Harmonie - Application
 Thème A : Verre Dépoli | Thème B : Carbone Mat & Néon
+Icônes professionnelles PNG | Raisonnement MIT/Oxford
 """
 import pygame
 import sys
@@ -11,6 +12,7 @@ import webbrowser
 import re
 import os
 from ui.mystical_theme import Fonts, Draw, ThemeA, ThemeB
+from ui.icons import load_all_icons
 from harmonie_connectors.ollama_client import generate, healthcheck, close as close_ollama
 from harmonie_core.voice_modulator import HarmonieVoice
 from harmonie_core.conversation_manager import ConversationManager
@@ -18,7 +20,6 @@ from harmonie_core.speech_to_text import SpeechToText
 from harmonie_core.settings_manager import SettingsManager
 from harmonie_core.reasoning_engine import ReasoningEngine
 from harmonie_core.code_generator import is_code_request, generate_code, save_code_to_file
-from harmonie_core.emoji_converter import load_all_emojis
 
 MIN_W, MIN_H = 800, 600
 FPS = 60
@@ -26,14 +27,15 @@ FPS = 60
 # === BOUTON ===
 
 class Btn:
-    def __init__(self, rect, text, callback=None, primary=False):
+    def __init__(self, rect, text, callback=None, primary=False, icon=None):
         self.rect = rect
         self.text = text
         self.callback = callback
         self.primary = primary
+        self.icon = icon
     
-    def draw(self, surface, theme):
-        Draw.button(surface, self.rect, self.text, theme, self.primary)
+    def draw(self, surface, theme, icon_surfaces=None):
+        Draw.button(surface, self.rect, self.text, theme, self.primary, self.icon, icon_surfaces)
     
     def clicked(self, pos):
         return self.rect.collidepoint(pos)
@@ -47,31 +49,48 @@ class SideItem:
         self.label = label
         self.callback = callback
     
-    def draw(self, surface, theme, active=False, emoji_surfaces=None):
-        icon_size = 32
-        icon_rect = pygame.Rect(self.rect.x + (self.rect.width - icon_size)//2, self.rect.y + 5, icon_size, icon_size)
+    def draw(self, surface, theme, active=False, icon_surfaces=None):
+        icon_size = 36
+        icon_rect = pygame.Rect(
+            self.rect.x + (self.rect.width - icon_size) // 2,
+            self.rect.y + 8,
+            icon_size, icon_size
+        )
         
+        # Fond circulaire pour l'icône
         if theme.name == "A":
-            pygame.draw.circle(surface, (40,44,58), icon_rect.center, icon_size//2)
-            pygame.draw.circle(surface, theme.BORDER_SOLID, icon_rect.center, icon_size//2, 1)
+            pygame.draw.circle(surface, (40, 44, 58), icon_rect.center, icon_size // 2 + 4)
+            pygame.draw.circle(surface, theme.BORDER_SOLID, icon_rect.center, icon_size // 2 + 4, 1)
         else:
-            pygame.draw.rect(surface, theme.PANEL_RAISED, icon_rect, border_radius=6)
-            pygame.draw.rect(surface, theme.BORDER, icon_rect, 1, border_radius=6)
+            pygame.draw.circle(surface, theme.PANEL_RAISED, icon_rect.center, icon_size // 2 + 4)
+            pygame.draw.circle(surface, theme.BORDER, icon_rect.center, icon_size // 2 + 4, 1)
         
-        if emoji_surfaces and self.icon_name in emoji_surfaces:
-            emoji_surf = emoji_surfaces[self.icon_name]
-            if emoji_surf.get_width() != icon_size:
-                emoji_surf = pygame.transform.smoothscale(emoji_surf, (icon_size, icon_size))
-            surface.blit(emoji_surf, emoji_surf.get_rect(center=icon_rect.center))
+        # Icône
+        if icon_surfaces and self.icon_name in icon_surfaces:
+            icon_surf = icon_surfaces[self.icon_name]
+            if icon_surf.get_width() != icon_size:
+                icon_surf = pygame.transform.smoothscale(icon_surf, (icon_size, icon_size))
+            # Recolorer si actif
+            if active:
+                icon_surf = self._recolor(icon_surf, theme.ACCENT)
+            surface.blit(icon_surf, icon_surf.get_rect(center=icon_rect.center))
         else:
-            fallback = {"user": "A", "history": "H", "settings": "P", "power": "S"}.get(self.icon_name, "?")
-            f = Fonts.get(14)
-            s = f.render(fallback, True, theme.TEXT if active else theme.TEXT_DIM)
+            fallback = {"user": "A", "history": "H", "settings": "P", "system": "S"}.get(self.icon_name, "?")
+            f = Fonts.get(16, bold=True)
+            s = f.render(fallback, True, theme.ACCENT if active else theme.TEXT_DIM)
             surface.blit(s, s.get_rect(center=icon_rect.center))
         
+        # Label
         label_font = Fonts.get(11)
-        label_surf = label_font.render(self.label, True, theme.TEXT if active else theme.TEXT_DIM)
-        surface.blit(label_surf, label_surf.get_rect(midtop=(self.rect.centerx, self.rect.y + icon_size + 8)))
+        label_color = theme.ACCENT if active else theme.TEXT_DIM
+        label_surf = label_font.render(self.label, True, label_color)
+        surface.blit(label_surf, label_surf.get_rect(midtop=(self.rect.centerx, self.rect.y + icon_size + 16)))
+    
+    def _recolor(self, surf, color):
+        """Recolorie une icône en gardant la transparence"""
+        recolored = surf.copy()
+        recolored.fill(color, special_flags=pygame.BLEND_RGBA_MULT)
+        return recolored
     
     def clicked(self, pos):
         return self.rect.collidepoint(pos)
@@ -87,9 +106,9 @@ class Msg:
         self.links = re.findall(r'https?://\S+', text)
         self.link_rects = []
     
-    def draw(self, surface, x, y, theme, max_w=500):
+    def draw(self, surface, x, y, theme, max_w=500, icon_surfaces=None):
         self.link_rects = []
-        h = Draw.message(surface, x, y, self.text, self.is_user, theme, self.font, max_w)
+        h = Draw.message(surface, x, y, self.text, self.is_user, theme, self.font, max_w, icon_surfaces)
         
         if self.links:
             lf = Fonts.get(11)
@@ -139,11 +158,11 @@ class HarmonieApp:
         self.stt = SpeechToText()
         self.reasoning = ReasoningEngine()
         
-        # Emojis
-        self.emojis = load_all_emojis(size=64)
-        self.emoji_surfaces = {}
-        for name, img in self.emojis.items():
-            self.emoji_surfaces[name] = pygame.image.fromstring(img.tobytes(), img.size, img.mode)
+        # Icônes PNG professionnelles
+        self.icons = load_all_icons(size=64)
+        self.icon_surfaces = {}
+        for name, img in self.icons.items():
+            self.icon_surfaces[name] = pygame.image.fromstring(img.tobytes(), img.size, img.mode)
         
         # État
         self.messages = []
@@ -178,7 +197,7 @@ class HarmonieApp:
             SideItem(pygame.Rect(20, 90, sw-10, ih), "user", "Agents", lambda: self.set_side("agents")),
             SideItem(pygame.Rect(20, 90+ih+isp, sw-10, ih), "history", "Historique", lambda: self.set_side("historique")),
             SideItem(pygame.Rect(20, 90+2*(ih+isp), sw-10, ih), "settings", "Paramètres", lambda: self.set_side("params")),
-            SideItem(pygame.Rect(20, 90+3*(ih+isp), sw-10, ih), "power", "Système", lambda: self.set_side("system")),
+            SideItem(pygame.Rect(20, 90+3*(ih+isp), sw-10, ih), "system", "Système", lambda: self.set_side("system")),
         ]
         
         cx = sw + 25
@@ -189,7 +208,7 @@ class HarmonieApp:
         input_x = 15
         input_width = w - 30 - 200
         self.input_rect = pygame.Rect(input_x, iy, input_width, 50)
-        self.mic_rect = pygame.Rect(w - 190, iy + 7, 35, 35)
+        self.mic_rect = pygame.Rect(w - 190, iy + 7, 40, 40)
         self.enter_rect = pygame.Rect(w - 145, iy + 7, 80, 35)
         self.send_btn = Btn(pygame.Rect(w - 55, iy + 7, 45, 35), "Valider", self.send_message, primary=True)
         
@@ -308,7 +327,7 @@ class HarmonieApp:
         for item in self.side_items:
             active = (item.label.lower() == self.active_side or 
                       (self.active_side == "params" and item.label == "Paramètres"))
-            item.draw(self.screen, theme, active, self.emoji_surfaces)
+            item.draw(self.screen, theme, active, self.icon_surfaces)
     
     def draw_chat(self):
         theme = self.theme
@@ -338,9 +357,9 @@ class HarmonieApp:
             if my + self._estimate_height(msg, max_w) < self.chat.y + 15:
                 continue
             if msg.is_user:
-                h = msg.draw(self.screen, self.chat.x + 15, my, theme, max_w)
+                h = msg.draw(self.screen, self.chat.x + 15, my, theme, max_w, self.icon_surfaces)
             else:
-                h = msg.draw(self.screen, self.chat.right - 15, my, theme, max_w)
+                h = msg.draw(self.screen, self.chat.right - 15, my, theme, max_w, self.icon_surfaces)
         
         total_height = sum(self._estimate_height(m, max_w) for m in self.messages)
         if total_height > visible_height:
@@ -374,21 +393,27 @@ class HarmonieApp:
                 cx = self.input_rect.x + 12
             pygame.draw.line(self.screen, theme.ACCENT, (cx, self.input_rect.y+8), (cx, self.input_rect.bottom-8), 2)
         
-        # Micro
-        mc = theme.ENERGY if self.mic_active else theme.TEXT_DIM
-        pygame.draw.circle(self.screen, mc, self.mic_rect.center, self.mic_rect.width//2)
+        # Micro avec icône PNG
+        mic_color = theme.ENERGY if self.mic_active else theme.TEXT_DIM
+        pygame.draw.circle(self.screen, mic_color, self.mic_rect.center, self.mic_rect.width//2)
         pygame.draw.circle(self.screen, theme.BORDER, self.mic_rect.center, self.mic_rect.width//2, 2)
         
-        cx, cy = self.mic_rect.center
-        if self.is_recording:
-            pygame.draw.rect(self.screen, (255,255,255), pygame.Rect(cx-5, cy-5, 10, 10))
-        else:
-            pygame.draw.rect(self.screen, theme.TEXT, pygame.Rect(cx-3, cy-8, 6, 10), border_radius=2)
-            pygame.draw.arc(self.screen, theme.TEXT, pygame.Rect(cx-6, cy-4, 12, 12), 0, 3.14, 2)
-            pygame.draw.line(self.screen, theme.TEXT, (cx, cy+4), (cx, cy+8), 2)
+        if "mic" in self.icon_surfaces:
+            mic_surf = self.icon_surfaces["mic"]
+            target_size = self.mic_rect.width - 12
+            if mic_surf.get_width() != target_size:
+                mic_surf = pygame.transform.smoothscale(mic_surf, (target_size, target_size))
+            if self.mic_active:
+                mic_surf = self._recolor_surface(mic_surf, (255, 255, 255))
+            self.screen.blit(mic_surf, mic_surf.get_rect(center=self.mic_rect.center))
         
         Draw.button(self.screen, self.enter_rect, "Entrée / Sortie", theme, primary=False)
-        self.send_btn.draw(self.screen, theme)
+        self.send_btn.draw(self.screen, theme, self.icon_surfaces)
+    
+    def _recolor_surface(self, surf, color):
+        recolored = surf.copy()
+        recolored.fill(color, special_flags=pygame.BLEND_RGBA_MULT)
+        return recolored
     
     def draw_status(self):
         theme = self.theme

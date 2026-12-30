@@ -1,8 +1,8 @@
 """
-Harmonie - Thèmes (version zéro — basé sur la maquette utilisateur)
-
+Harmonie - Thèmes
 Thème A : Verre Dépoli & Métal Brossé (Glassmorphism sombre)
 Thème B : Carbone Mat & Néon Subtil (Obsidienne)
+Dégradé radial optimisé | Icônes PNG
 """
 import pygame
 import math
@@ -34,7 +34,7 @@ class ThemeA:
     
     # Avatars
     AVATAR_H = (74, 124, 255)
-    AVATAR_U = (100, 110, 130)
+    AVATAR_U = (255, 215, 100)    # Or pour l'utilisateur
     ONLINE = (34, 197, 94)
     
     # Barres
@@ -75,7 +75,7 @@ class ThemeB:
     
     # Avatars
     AVATAR_H = (0, 212, 255)
-    AVATAR_U = (100, 110, 125)
+    AVATAR_U = (255, 215, 100)    # Or pour l'utilisateur
     ONLINE = (34, 197, 94)
     
     # Barres
@@ -136,30 +136,51 @@ class Fonts:
 class Draw:
     """Fonctions de dessin pour les deux themes"""
     
+    # Cache du fond pour éviter de le redessiner à chaque frame
+    _bg_cache = {}
+    
     @staticmethod
     def get_theme(name):
         return ThemeA if name == "A" else ThemeB
     
     @staticmethod
     def bg(surface, w, h, theme, t=0):
-        """Fond selon le theme"""
-        if theme.name == "A":
-            # Dégradé radial : centre plus clair, bords plus sombres
-            cx, cy = w // 2, h // 2
-            max_d = math.sqrt(cx**2 + cy**2)
-            for y in range(0, h, 4):
-                for x in range(0, w, 4):
-                    d = math.sqrt((x-cx)**2 + (y-cy)**2)
-                    r = min(1.0, d / max_d)
-                    col = tuple(int(theme.BG_CENTER[i]*(1-r) + theme.BG_EDGE[i]*r) for i in range(3))
-                    pygame.draw.rect(surface, col, (x, y, 4, 4))
-        else:
-            # Obsidienne mat + micro-grille de points
-            pygame.draw.rect(surface, theme.BG, (0, 0, w, h))
-            # Points de grille tous les 24px
-            for x in range(12, w, 24):
-                for y in range(12, h, 24):
-                    pygame.draw.circle(surface, theme.GRID_DOT, (x, y), 1)
+        """Fond selon le theme — avec cache pour performance"""
+        cache_key = (theme.name, w, h)
+        
+        if cache_key not in Draw._bg_cache:
+            bg_surf = pygame.Surface((w, h))
+            
+            if theme.name == "A":
+                # Dégradé radial FLUIDE : interpolation ligne par ligne
+                cx, cy = w // 2, h // 2
+                max_d = math.sqrt(cx**2 + cy**2)
+                
+                # Créer un petit dégradé puis le scaler pour fluidité
+                small_w, small_h = w // 8, h // 8
+                small = pygame.Surface((small_w, small_h))
+                scx, scy = small_w // 2, small_h // 2
+                smax_d = math.sqrt(scx**2 + scy**2)
+                
+                for y in range(small_h):
+                    for x in range(small_w):
+                        d = math.sqrt((x-scx)**2 + (y-scy)**2)
+                        r = min(1.0, d / smax_d)
+                        col = tuple(int(theme.BG_CENTER[i]*(1-r) + theme.BG_EDGE[i]*r) for i in range(3))
+                        small.set_at((x, y), col)
+                
+                # Scaler en plein format avec interpolation fluide
+                bg_surf = pygame.transform.smoothscale(small, (w, h))
+            else:
+                # Obsidienne mat + micro-grille de points
+                pygame.draw.rect(bg_surf, theme.BG, (0, 0, w, h))
+                for x in range(12, w, 24):
+                    for y in range(12, h, 24):
+                        pygame.draw.circle(bg_surf, theme.GRID_DOT, (x, y), 1)
+            
+            Draw._bg_cache[cache_key] = bg_surf
+        
+        surface.blit(Draw._bg_cache[cache_key], (0, 0))
     
     @staticmethod
     def panel(surface, rect, theme):
@@ -174,8 +195,9 @@ class Draw:
             pygame.draw.rect(surface, theme.BORDER, rect, 1, border_radius=theme.RADIUS)
     
     @staticmethod
-    def message(surface, x, y, text, is_user, theme, font, max_w=500):
-        """Message avec bulle — Harmonie a DROITE, utilisateur a GAUCHE"""
+    def message(surface, x, y, text, is_user, theme, font, max_w=500, icon_surfaces=None):
+        """Message avec bulle — Harmonie a DROITE, utilisateur a GAUCHE
+        Utilise les icônes PNG pour les avatars"""
         words = text.split(' ')
         lines, current = [], []
         for word in words:
@@ -196,7 +218,7 @@ class Draw:
         bw = min(max_w, max(font.size(l)[0] for l in lines) + 2*pad + 40)
         bh = len(lines) * lh + 2 * pad
         
-        av_size = 32
+        av_size = 36
         if is_user:
             bx = x
             ax = x - av_size - 10
@@ -204,18 +226,37 @@ class Draw:
             bx = x - bw
             ax = x - av_size - 10
         
-        # Avatar
+        # Avatar avec icône PNG
         ac = (ax + av_size//2, y + av_size//2)
-        ac_color = theme.AVATAR_U if is_user else theme.AVATAR_H
-        pygame.draw.circle(surface, ac_color, ac, av_size//2)
+        avatar_icon = "crown" if is_user else "harmonie"
         
-        id_font = Fonts.get(14, bold=True)
-        id_char = "U" if is_user else "H"
-        id_surf = id_font.render(id_char, True, (255,255,255))
-        surface.blit(id_surf, id_surf.get_rect(center=ac))
+        if icon_surfaces and avatar_icon in icon_surfaces:
+            avatar_surf = icon_surfaces[avatar_icon]
+            if avatar_surf.get_width() != av_size:
+                avatar_surf = pygame.transform.smoothscale(avatar_surf, (av_size, av_size))
+            
+            # Fond circulaire coloré
+            ac_color = theme.AVATAR_U if is_user else theme.AVATAR_H
+            pygame.draw.circle(surface, ac_color, ac, av_size//2)
+            pygame.draw.circle(surface, theme.BORDER_SOLID if theme.name == "A" else theme.BORDER, ac, av_size//2, 1)
+            
+            # Icône par-dessus
+            icon_surf = avatar_surf.copy()
+            icon_surf = Draw._recolor_surface(icon_surf, (255, 255, 255))
+            surface.blit(icon_surf, icon_surf.get_rect(center=ac))
+        else:
+            # Fallback : cercle avec lettre
+            ac_color = theme.AVATAR_U if is_user else theme.AVATAR_H
+            pygame.draw.circle(surface, ac_color, ac, av_size//2)
+            id_font = Fonts.get(16, bold=True)
+            id_char = "U" if is_user else "H"
+            id_surf = id_font.render(id_char, True, (255, 255, 255))
+            surface.blit(id_surf, id_surf.get_rect(center=ac))
         
+        # Point online pour Harmonie
         if not is_user and theme.name == "A":
-            pygame.draw.circle(surface, theme.ONLINE, (ac[0]+10, ac[1]+10), 4)
+            pygame.draw.circle(surface, theme.ONLINE, (ac[0]+12, ac[1]+12), 4)
+            pygame.draw.circle(surface, (20, 20, 25), (ac[0]+12, ac[1]+12), 4, 1)
         
         # Bulle
         bubble_rect = pygame.Rect(bx, y, bw, bh)
@@ -223,7 +264,7 @@ class Draw:
             bs = pygame.Surface((bw, bh), pygame.SRCALPHA)
             if is_user:
                 pygame.draw.rect(bs, (70, 65, 45, 200), bs.get_rect(), border_radius=theme.RADIUS_BUBBLE)
-                tc = (255, 215, 100)
+                tc = (255, 215, 100)  # Or pour l'utilisateur
             else:
                 pygame.draw.rect(bs, (45, 48, 60, 200), bs.get_rect(), border_radius=theme.RADIUS_BUBBLE)
                 tc = theme.TEXT
@@ -231,7 +272,7 @@ class Draw:
         else:
             # Ombre douce
             sh = pygame.Surface((bw, bh), pygame.SRCALPHA)
-            pygame.draw.rect(sh, (0,0,0,40), sh.get_rect(), border_radius=theme.RADIUS_BUBBLE)
+            pygame.draw.rect(sh, (0, 0, 0, 40), sh.get_rect(), border_radius=theme.RADIUS_BUBBLE)
             surface.blit(sh, (bx+2, y+2))
             if is_user:
                 pygame.draw.rect(surface, (35, 32, 25), bubble_rect, border_radius=theme.RADIUS_BUBBLE)
@@ -248,6 +289,13 @@ class Draw:
             ty += lh
         
         return bh + 15
+    
+    @staticmethod
+    def _recolor_surface(surf, color):
+        """Recolorie une surface en gardant la transparence"""
+        recolored = surf.copy()
+        recolored.fill(color, special_flags=pygame.BLEND_RGBA_MULT)
+        return recolored
     
     @staticmethod
     def input_box(surface, rect, theme, text="", placeholder="Écrivez votre message...", active=False):
@@ -276,29 +324,42 @@ class Draw:
             surface.blit(ps, (rect.x + 12, rect.centery - 8))
     
     @staticmethod
-    def button(surface, rect, text, theme, primary=False):
-        """Bouton — style reference"""
+    def button(surface, rect, text, theme, primary=False, icon_name=None, icon_surfaces=None):
+        """Bouton — style reference, supporte les icônes PNG"""
         font = Fonts.get(14, bold=primary)
         
         if primary:
             # Bouton principal : fond accent satiné
             pygame.draw.rect(surface, theme.ACCENT, rect, border_radius=theme.RADIUS)
             # Légère ombre en bas pour relief
-            pygame.draw.line(surface, tuple(c//2 for c in theme.ACCENT), 
+            pygame.draw.line(surface, tuple(c//2 for c in theme.ACCENT),
                            (rect.x+4, rect.bottom-2), (rect.right-4, rect.bottom-2), 2)
-            ts = font.render(text, True, (255,255,255))
+            ts = font.render(text, True, (255, 255, 255))
         else:
             # Bouton secondaire : relief doux
             if theme.name == "A":
                 s = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
-                pygame.draw.rect(s, (255,255,255,12), s.get_rect(), border_radius=theme.RADIUS)
+                pygame.draw.rect(s, (255, 255, 255, 12), s.get_rect(), border_radius=theme.RADIUS)
                 surface.blit(s, (rect.x, rect.y))
             else:
                 pygame.draw.rect(surface, theme.PANEL_RAISED, rect, border_radius=theme.RADIUS)
             pygame.draw.rect(surface, theme.BORDER, rect, 1, border_radius=theme.RADIUS)
             ts = font.render(text, True, theme.TEXT)
         
-        surface.blit(ts, ts.get_rect(center=rect.center))
+        # Icône optionnelle
+        if icon_name and icon_surfaces and icon_name in icon_surfaces:
+            icon_surf = icon_surfaces[icon_name]
+            icon_size = rect.height - 8
+            if icon_surf.get_width() != icon_size:
+                icon_surf = pygame.transform.smoothscale(icon_surf, (icon_size, icon_size))
+            icon_surf = Draw._recolor_surface(icon_surf, (255, 255, 255) if primary else theme.TEXT)
+            icon_x = rect.x + 8
+            surface.blit(icon_surf, icon_surf.get_rect(midleft=(icon_x, rect.centery)))
+            # Décaler le texte
+            text_x = icon_x + icon_size + 5
+            surface.blit(ts, ts.get_rect(midleft=(text_x, rect.centery)))
+        else:
+            surface.blit(ts, ts.get_rect(center=rect.center))
     
     @staticmethod
     def resource_bar(surface, rect, value, max_v, color, bg_color, label, theme):
