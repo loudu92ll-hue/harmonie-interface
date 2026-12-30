@@ -1,0 +1,137 @@
+"""
+Harmonie - Générateur de code
+Utilise Ollama pour générer du code Python à la demande
+"""
+import re
+from harmonie_connectors.ollama_client import generate
+
+# === DÉTECTION DE DEMANDE DE CODE ===
+
+CODE_TRIGGERS = [
+    "genère du code",
+    "écris du code",
+    "crée un script",
+    "programme",
+    "code python",
+    "script python",
+    "fonction python",
+    "classe python",
+]
+
+
+def is_code_request(text: str) -> bool:
+    """Détecte si la requête demande du code"""
+    text_lower = text.lower()
+    return any(trigger in text_lower for trigger in CODE_TRIGGERS)
+
+
+def extract_code_spec(text: str) -> str:
+    """Extrait la specification du code à générer"""
+    # Enlever les triggers pour obtenir la spec
+    spec = text
+    for trigger in CODE_TRIGGERS:
+        spec = spec.replace(trigger, "")
+    return spec.strip(" :-?,")
+
+# === PROMPTS DE GÉNÉRATION DE CODE ===
+
+CODE_SYSTEM_PROMPT = """Tu es un expert en programmation Python.
+Tu génères du code Python propre, bien commenté et fonctionnel.
+Tu Respectes les meilleures pratiques (PEP 8).
+Tu fournis toujours le code complet et exécutable.
+"""
+
+
+def generate_code(spec: str) -> dict:
+    """
+    Génère du code Python à partir d'une specification.
+    Retourne un dict avec le code et des métadonnées.
+    """
+    prompt = f"""Génère du code Python pour : {spec}
+
+Fournis :
+1. Le code complet et exécutable
+2. Des commentaires expliquant le code
+3. Un exemple d'utilisation
+
+Code Python :
+"""
+    
+    try:
+        result = generate(prompt, system=CODE_SYSTEM_PROMPT)
+        if result["status"] == "ok":
+            code = result["response"]
+            
+            # Extraire le bloc de code si présent
+            code_block = extract_code_block(code)
+            
+            return {
+                "status": "ok",
+                "code": code_block or code,
+                "raw_response": code,
+                "elapsed_s": result.get("elapsed_s", 0),
+            }
+        else:
+            return {
+                "status": "error",
+                "error": result.get("error", "Erreur inconnue"),
+            }
+    except Exception as e:
+        return {
+            "status": "error",
+            "error": str(e),
+        }
+
+
+def extract_code_block(text: str) -> str:
+    """Extrait le bloc de code d'une réponse (entre ```python et ```)"""
+    # Pattern pour les blocs de code Markdown
+    pattern = r'```python\n(.*?)```'
+    match = re.search(pattern, text, re.DOTALL)
+    if match:
+        return match.group(1).strip()
+    
+    # Pattern alternatif sans langage
+    pattern2 = r'```\n(.*?)```'
+    match2 = re.search(pattern2, text, re.DOTALL)
+    if match2:
+        return match2.group(1).strip()
+    
+    return None
+
+
+def save_code_to_file(code: str, filename: str = "generated_code.py") -> str:
+    """Sauvegarde le code généré dans un fichier"""
+    import os
+    from pathlib import Path
+    
+    data_dir = Path(__file__).parent.parent / "data" / "generated_code"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    
+    file_path = data_dir / filename
+    with open(file_path, 'w', encoding='utf-8') as f:
+        f.write(code)
+    
+    return str(file_path)
+
+
+# === TEST ===
+
+if __name__ == "__main__":
+    # Test de détection
+    test_queries = [
+        "Génère du code Python pour additionner deux nombres",
+        "Crée un script qui affiche bonjour",
+        "Écris une fonction pour calculer la factorielle",
+        "Quelle est la météo ?",  # Ne devrait pas détecter
+    ]
+    
+    for q in test_queries:
+        print(f"'{q}' → code_request: {is_code_request(q)}")
+    
+    # Test de génération (nécessite Ollama)
+    print("\nTest génération code...")
+    result = generate_code("une fonction qui additionne deux nombres")
+    print(f"Statut: {result['status']}")
+    if result["status"] == "ok":
+        print(f"Code:\n{result['code'][:200]}...")

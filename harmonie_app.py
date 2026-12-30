@@ -18,6 +18,7 @@ from harmonie_core.conversation_manager import ConversationManager
 from harmonie_core.speech_to_text import SpeechToText
 from harmonie_core.settings_manager import SettingsManager
 from harmonie_core.reasoning_engine import ReasoningEngine
+from harmonie_core.code_generator import is_code_request, generate_code, save_code_to_file
 
 # === CONFIGURATION ===
 MIN_WIDTH = 800
@@ -378,33 +379,42 @@ class HarmonieApp:
         self.messages.append(thinking_bubble)
         
         try:
-            # Améliorer la requête avec le moteur de raisonnement
-            enhanced_prompt = self.reasoning.get_enhanced_prompt(user_text)
-            
-            result = generate(enhanced_prompt)
-            if result["status"] == "ok":
-                reply = result["response"]
-                elapsed = result.get("elapsed_s", 0)
+            # Détecter si c'est une demande de code
+            if is_code_request(user_text):
+                # Générer du code
+                result = generate_code(user_text)
+                if result["status"] == "ok":
+                    code = result["code"]
+                    # Sauvegarder le code
+                    filename = f"code_{int(time.time())}.py"
+                    file_path = save_code_to_file(code, filename)
+                    reply = f"✅ Code généré et sauvegardé dans :\n{file_path}\n\n```python\n{code[:500]}{'...' if len(code) > 500 else ''}\n```"
+                else:
+                    reply = f"Erreur génération code : {result.get('error', 'inconnue')}"
             else:
-                reply = f"Erreur : {result.get('error', 'inconnue')}"
-                elapsed = 0
+                # Requête normale avec reasoning engine
+                enhanced_prompt = self.reasoning.get_enhanced_prompt(user_text)
+                result = generate(enhanced_prompt)
+                if result["status"] == "ok":
+                    reply = result["response"]
+                else:
+                    reply = f"Erreur : {result.get('error', 'inconnue')}"
         except Exception as e:
             reply = f"Erreur de connexion : {str(e)}"
-            elapsed = 0
         
         # Supprimer la bubble de réflexion par ID
         self.messages = [m for m in self.messages if m.bubble_id != thinking_id]
         
         response_bubble = ChatBubble(reply, is_user=False, bubble_id=f"response_{time.time()}")
         self.messages.append(response_bubble)
-        self.conv_mgr.add_message("assistant", reply, {"elapsed_s": elapsed})
+        self.conv_mgr.add_message("assistant", reply, {})
         
         # Sauvegarder la taille de fenêtre
         w, h = self.screen.get_size()
         self.settings.set("window_width", w)
         self.settings.set("window_height", h)
         
-        self.voice.speak(reply, add_personality=True)
+        self.voice.speak(reply[:200], add_personality=True)  # Limiter la voix au début
     
     def draw_header(self):
         OrnateDrawer.draw_shadow(self.screen, self.header_rect, offset=4, alpha=100, border_radius=15)
