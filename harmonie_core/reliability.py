@@ -10,7 +10,7 @@ def normalize_text(text: str) -> str:
 
 def evaluate_response(case: dict, response: str, status: str = "ok") -> Optional[bool]:
     """Retourne True/False, ou None pour une réponse manuelle en attente."""
-    if case.get("manual"):
+    if case.get("manual") or status == "clarification":
         return None
     if status != "ok":
         return False

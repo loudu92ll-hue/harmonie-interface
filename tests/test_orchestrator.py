@@ -9,6 +9,7 @@ sys.path.insert(0, str(ROOT))
 
 import harmonie_core.orchestrator as orchestrator_module
 from harmonie_core.orchestrator import Orchestrator
+from harmonie_core.blackboard import Blackboard
 
 
 class OrchestratorTests(unittest.TestCase):
@@ -101,6 +102,46 @@ class OrchestratorTests(unittest.TestCase):
             )
             self.assertEqual(result["status"], "skipped")
             generate_code.assert_not_called()
+
+    def test_ambiguous_question_requests_clarification(self):
+        with patch.object(orchestrator_module, "generate") as fast, patch.object(
+            orchestrator_module, "generate_complex"
+        ) as complex_model:
+            result = self.orchestrator.answer("Et alors ?", self.context)
+            self.assertEqual(result["status"], "clarification")
+            self.assertEqual(result["uncertainty"], 1.0)
+            fast.assert_not_called()
+            complex_model.assert_not_called()
+
+    def test_context_can_require_clarification(self):
+        context = dict(self.context, require_clarification=True)
+        result = self.orchestrator.answer("Quelle est la capitale du Japon ?", context)
+        self.assertEqual(result["status"], "clarification")
+
+    def test_local_result_contains_blackboard_intent(self):
+        result = self.orchestrator.answer("Calcule 2 + 3 * 4", self.context)
+        self.assertEqual(result["intent"], "math")
+        self.assertIn("context", result["blackboard"])
+
+
+class BlackboardTests(unittest.TestCase):
+    def test_update_and_snapshot(self):
+        board = Blackboard({"os": "Windows"})
+        board.update({"ollama": True})
+        board.begin_question("math")
+        board.set_uncertainty(0.4, "contexte partiel")
+        snapshot = board.snapshot()
+        self.assertEqual(snapshot["context"]["os"], "Windows")
+        self.assertTrue(snapshot["context"]["ollama"])
+        self.assertEqual(snapshot["intent"], "math")
+        self.assertEqual(snapshot["uncertainty"], 0.4)
+
+    def test_uncertainty_is_clamped(self):
+        board = Blackboard()
+        board.set_uncertainty(2.0, "test")
+        self.assertEqual(board.uncertainty, 1.0)
+        board.set_uncertainty(-1.0, "test")
+        self.assertEqual(board.uncertainty, 0.0)
 
 
 if __name__ == "__main__":

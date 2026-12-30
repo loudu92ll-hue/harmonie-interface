@@ -6,8 +6,8 @@ Harmonie est un assistant IA de bureau en français, construit avec Python et Py
 
 - Interface avec deux thèmes et zone de saisie responsive.
 - Moteurs locaux pour les mathématiques, la logique, l’environnement et les traductions courantes.
-- Routeur central pour choisir entre traitement local, modèle rapide ou modèle complexe.
-- Génération de code Python avec sauvegarde dans `data/generated_code/`.
+- Routeur central avec contexte partagé de type blackboard et clarification en cas d’incertitude.
+- Génération de code Python avec garde-fous statiques et sauvegarde dans `data/generated_code/`.
 - Transcription vocale avec FasterWhisper et synthèse avec pyttsx3.
 - Cache Ollama compressé avec expiration et métriques de tokens.
 - Benchmark de fiabilité avec cas automatiques et cas manuels.
@@ -17,9 +17,9 @@ Harmonie est un assistant IA de bureau en français, construit avec Python et Py
 ```text
 Interface Pygame
     ↓
-Orchestrator
+Orchestrator + Blackboard
     ├── Moteurs locaux
-    ├── Générateur de code
+    ├── Garde-fous du code généré
     └── Client Ollama
             ├── llama3.2:1b
             └── qwen3.5:4b avec repli

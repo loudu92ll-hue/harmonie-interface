@@ -20,7 +20,7 @@ FRAMEWORKS = {
 
 KEYWORDS = {
     "math": [
-        "math", "calcul", "probabilité", "formule", "équation", "théorème",
+        "math", "calcul", "calcule", "calculer", "probabilité", "formule", "équation", "théorème",
         "algorithme", "résolue", "combien", "secondes", "minutes", "heures",
     ],
     "logic": [

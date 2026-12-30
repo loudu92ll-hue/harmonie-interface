@@ -4,6 +4,7 @@ Utilise Ollama pour générer du code Python à la demande
 """
 import re
 from harmonie_connectors.ollama_client import generate_complex
+from harmonie_core.code_guard import validate_python_code
 
 # === DÉTECTION DE DEMANDE DE CODE ===
 
@@ -53,13 +54,19 @@ def generate_code(spec: str) -> dict:
         result = generate_complex(prompt, system=CODE_SYSTEM_PROMPT, max_tokens=512)
         if result["status"] == "ok":
             code = result["response"]
-            
-            # Extraire le bloc de code si présent
             code_block = extract_code_block(code)
-            
+            code = code_block or code
+            validation = validate_python_code(code)
+            if not validation["valid"]:
+                return {
+                    "status": "error",
+                    "error": validation["error"],
+                    "code": code,
+                    "raw_response": code,
+                }
             return {
                 "status": "ok",
-                "code": code_block or code,
+                "code": code,
                 "raw_response": code,
                 "elapsed_s": result.get("elapsed_s", 0),
                 "max_tokens": result.get("max_tokens"),
@@ -67,6 +74,7 @@ def generate_code(spec: str) -> dict:
                 "completion_tokens": result.get("completion_tokens"),
                 "total_tokens": result.get("total_tokens"),
                 "tokens_per_second": result.get("tokens_per_second"),
+                "validation": validation,
             }
         else:
             return {
@@ -98,10 +106,12 @@ def extract_code_block(text: str) -> str:
 
 
 def save_code_to_file(code: str, filename: str = "generated_code.py") -> str:
-    """Sauvegarde le code généré dans un fichier"""
-    import os
+    """Valide puis sauvegarde le code généré dans un fichier."""
+    validation = validate_python_code(code)
+    if not validation["valid"]:
+        raise ValueError(validation["error"])
     from pathlib import Path
-    
+
     data_dir = Path(__file__).parent.parent / "data" / "generated_code"
     data_dir.mkdir(parents=True, exist_ok=True)
     
