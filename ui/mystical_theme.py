@@ -1,54 +1,93 @@
 """
-Harmonie - Thèmes et dessin (version complète)
-Thème A : Dark Glassmorphism | Thème B : Light Editorial
-Avec scroll, coins arrondis, icônes style référence
+Harmonie - Thèmes (version zéro — basé sur la maquette utilisateur)
+
+Thème A : Verre Dépoli & Métal Brossé (Glassmorphism sombre)
+Thème B : Carbone Mat & Néon Subtil (Obsidienne)
 """
 import pygame
 import math
 
-# === THÈME A : DARK GLASSMORPHISM ===
+# === THÈME A : VERRE DÉPOLI & MÉTAL BROSSÉ ===
 
 class ThemeA:
     name = "A"
-    BG_CENTER = (15, 19, 26)
-    BG_EDGE = (22, 27, 38)
-    PANEL = (255, 255, 255, 10)
-    BORDER = (255, 255, 255, 20)
-    ACCENT = (59, 130, 246)
-    TEXT = (255, 255, 255)
-    TEXT_DIM = (148, 163, 184)
-    AVATAR_H = (59, 130, 246)
-    AVATAR_U = (148, 163, 184)
+    
+    # Fonds : bleu nuit avec halo radial bleu indigo
+    BG_CENTER = (26, 29, 41)      # #1A1D29 centre plus clair
+    BG_EDGE = (13, 15, 22)        # #0D0F16 bords plus sombres
+    
+    # Panneaux : verre dépoli translucide
+    PANEL = (255, 255, 255, 8)    # rgba(255,255,255,0.03)
+    PANEL_SOLID = (30, 33, 45)    # Fallback si alpha ne marche pas
+    
+    # Micro-bordures : gris métallique semi-transparentes
+    BORDER = (255, 255, 255, 15)  # rgba(255,255,255,0.06)
+    BORDER_SOLID = (60, 65, 80)   # Fallback
+    
+    # Accents
+    ACCENT = (74, 124, 255)       # #4A7CFF bleu cobalt satiné
+    ACCENT_GLOW = (100, 150, 255)
+    
+    # Texte
+    TEXT = (240, 242, 248)
+    TEXT_DIM = (140, 150, 170)
+    
+    # Avatars
+    AVATAR_H = (74, 124, 255)
+    AVATAR_U = (100, 110, 130)
     ONLINE = (34, 197, 94)
-    MANA = (59, 130, 246)
-    MANA_BG = (30, 41, 59)
+    
+    # Barres
+    MANA = (74, 124, 255)
+    MANA_BG = (30, 35, 50)
     ENERGY = (239, 68, 68)
-    ENERGY_BG = (69, 26, 26)
-    RADIUS = 8
-    RADIUS_BUBBLE = 12
-    RADIUS_WINDOW = 12
+    ENERGY_BG = (60, 30, 30)
+    
+    # Coins arrondis
+    RADIUS = 10
+    RADIUS_BUBBLE = 14
+    RADIUS_WINDOW = 14
 
-# === THÈME B : LIGHT EDITORIAL ===
+# === THÈME B : CARBONE MAT & NÉON SUBTIL ===
 
 class ThemeB:
     name = "B"
-    BG = (248, 250, 252)
-    PANEL = (255, 255, 255)
-    BORDER = (226, 232, 240)
-    GRID = (241, 245, 249)
-    ACCENT = (59, 130, 246)
-    TEXT = (15, 23, 42)
-    TEXT_DIM = (100, 116, 139)
-    AVATAR_H = (59, 130, 246)
-    AVATAR_U = (100, 116, 139)
+    
+    # Fonds : obsidienne mate
+    BG = (13, 13, 15)             # #0D0D0F obsidienne
+    PANEL = (22, 22, 26)          # Panneaux légèrement plus clairs
+    PANEL_RAISED = (28, 28, 33)   # Boutons en relief
+    
+    # Micro-grille de points
+    GRID_DOT = (30, 30, 35)
+    
+    # Micro-bordures
+    BORDER = (40, 40, 48)
+    BORDER_ACTIVE = (0, 212, 255, 100)  # Lueur cyan subtile
+    
+    # Accents
+    ACCENT = (0, 212, 255)        # #00D4FF cyan néon
+    ACCENT_DIM = (0, 150, 180)
+    
+    # Texte
+    TEXT = (220, 225, 235)
+    TEXT_DIM = (120, 130, 145)
+    
+    # Avatars
+    AVATAR_H = (0, 212, 255)
+    AVATAR_U = (100, 110, 125)
     ONLINE = (34, 197, 94)
-    MANA = (59, 130, 246)
-    MANA_BG = (219, 234, 254)
+    
+    # Barres
+    MANA = (0, 212, 255)
+    MANA_BG = (20, 30, 35)
     ENERGY = (239, 68, 68)
-    ENERGY_BG = (254, 226, 226)
-    RADIUS = 8
-    RADIUS_BUBBLE = 12
-    RADIUS_WINDOW = 12
+    ENERGY_BG = (50, 25, 25)
+    
+    # Coins arrondis
+    RADIUS = 10
+    RADIUS_BUBBLE = 14
+    RADIUS_WINDOW = 14
 
 # === POLICES ===
 
@@ -95,7 +134,7 @@ class Fonts:
 # === DESSIN ===
 
 class Draw:
-    """Fonctions de dessin complete"""
+    """Fonctions de dessin pour les deux themes"""
     
     @staticmethod
     def get_theme(name):
@@ -103,8 +142,9 @@ class Draw:
     
     @staticmethod
     def bg(surface, w, h, theme, t=0):
-        """Fond avec coins arrondis de fenetre"""
+        """Fond selon le theme"""
         if theme.name == "A":
+            # Dégradé radial : centre plus clair, bords plus sombres
             cx, cy = w // 2, h // 2
             max_d = math.sqrt(cx**2 + cy**2)
             for y in range(0, h, 4):
@@ -114,11 +154,12 @@ class Draw:
                     col = tuple(int(theme.BG_CENTER[i]*(1-r) + theme.BG_EDGE[i]*r) for i in range(3))
                     pygame.draw.rect(surface, col, (x, y, 4, 4))
         else:
+            # Obsidienne mat + micro-grille de points
             pygame.draw.rect(surface, theme.BG, (0, 0, w, h))
-            for x in range(0, w, 32):
-                pygame.draw.line(surface, theme.GRID, (x, 0), (x, h), 1)
-            for y in range(0, h, 32):
-                pygame.draw.line(surface, theme.GRID, (0, y), (w, y), 1)
+            # Points de grille tous les 24px
+            for x in range(12, w, 24):
+                for y in range(12, h, 24):
+                    pygame.draw.circle(surface, theme.GRID_DOT, (x, y), 1)
     
     @staticmethod
     def panel(surface, rect, theme):
@@ -127,9 +168,10 @@ class Draw:
             s = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
             pygame.draw.rect(s, theme.PANEL, s.get_rect(), border_radius=theme.RADIUS)
             surface.blit(s, (rect.x, rect.y))
+            pygame.draw.rect(surface, theme.BORDER_SOLID, rect, 1, border_radius=theme.RADIUS)
         else:
             pygame.draw.rect(surface, theme.PANEL, rect, border_radius=theme.RADIUS)
-        pygame.draw.rect(surface, theme.BORDER, rect, 1, border_radius=theme.RADIUS)
+            pygame.draw.rect(surface, theme.BORDER, rect, 1, border_radius=theme.RADIUS)
     
     @staticmethod
     def message(surface, x, y, text, is_user, theme, font, max_w=500):
@@ -167,7 +209,6 @@ class Draw:
         ac_color = theme.AVATAR_U if is_user else theme.AVATAR_H
         pygame.draw.circle(surface, ac_color, ac, av_size//2)
         
-        # Lettre dans avatar (fallback simple)
         id_font = Fonts.get(14, bold=True)
         id_char = "U" if is_user else "H"
         id_surf = id_font.render(id_char, True, (255,255,255))
@@ -181,21 +222,22 @@ class Draw:
         if theme.name == "A":
             bs = pygame.Surface((bw, bh), pygame.SRCALPHA)
             if is_user:
-                pygame.draw.rect(bs, (80, 70, 40, 200), bs.get_rect(), border_radius=theme.RADIUS_BUBBLE)
+                pygame.draw.rect(bs, (70, 65, 45, 200), bs.get_rect(), border_radius=theme.RADIUS_BUBBLE)
                 tc = (255, 215, 100)
             else:
-                pygame.draw.rect(bs, (50, 50, 65, 200), bs.get_rect(), border_radius=theme.RADIUS_BUBBLE)
+                pygame.draw.rect(bs, (45, 48, 60, 200), bs.get_rect(), border_radius=theme.RADIUS_BUBBLE)
                 tc = theme.TEXT
             surface.blit(bs, (bx, y))
         else:
+            # Ombre douce
             sh = pygame.Surface((bw, bh), pygame.SRCALPHA)
-            pygame.draw.rect(sh, (0,0,0,30), sh.get_rect(), border_radius=theme.RADIUS_BUBBLE)
+            pygame.draw.rect(sh, (0,0,0,40), sh.get_rect(), border_radius=theme.RADIUS_BUBBLE)
             surface.blit(sh, (bx+2, y+2))
             if is_user:
-                pygame.draw.rect(surface, (255, 250, 230), bubble_rect, border_radius=theme.RADIUS_BUBBLE)
-                tc = (180, 140, 50)
+                pygame.draw.rect(surface, (35, 32, 25), bubble_rect, border_radius=theme.RADIUS_BUBBLE)
+                tc = (255, 215, 100)
             else:
-                pygame.draw.rect(surface, (255,255,255), bubble_rect, border_radius=theme.RADIUS_BUBBLE)
+                pygame.draw.rect(surface, theme.PANEL_RAISED, bubble_rect, border_radius=theme.RADIUS_BUBBLE)
                 tc = theme.TEXT
             pygame.draw.rect(surface, theme.BORDER, bubble_rect, 1, border_radius=theme.RADIUS_BUBBLE)
         
@@ -209,14 +251,21 @@ class Draw:
     
     @staticmethod
     def input_box(surface, rect, theme, text="", placeholder="Écrivez votre message...", active=False):
-        """Zone de saisie"""
+        """Zone de saisie — encastrée avec ombre interne (theme B)"""
         if theme.name == "A":
             s = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
-            pygame.draw.rect(s, (40, 40, 55, 200), s.get_rect(), border_radius=theme.RADIUS)
+            pygame.draw.rect(s, (40, 44, 58, 200), s.get_rect(), border_radius=theme.RADIUS)
             surface.blit(s, (rect.x, rect.y))
+            pygame.draw.rect(surface, theme.BORDER_SOLID, rect, 1, border_radius=theme.RADIUS)
         else:
-            pygame.draw.rect(surface, (255,255,255), rect, border_radius=theme.RADIUS)
-        pygame.draw.rect(surface, theme.BORDER, rect, 1, border_radius=theme.RADIUS)
+            # Champ encastré : fond plus sombre + ombre interne
+            pygame.draw.rect(surface, (18, 18, 22), rect, border_radius=theme.RADIUS)
+            # Ombre interne douce en haut
+            pygame.draw.line(surface, (10, 10, 12), (rect.x+4, rect.y+2), (rect.right-4, rect.y+2), 2)
+            pygame.draw.rect(surface, theme.BORDER, rect, 1, border_radius=theme.RADIUS)
+            if active:
+                # Lueur cyan sur bordure active
+                pygame.draw.rect(surface, theme.ACCENT, rect, 1, border_radius=theme.RADIUS)
         
         font = Fonts.get(14)
         if text:
@@ -227,26 +276,25 @@ class Draw:
             surface.blit(ps, (rect.x + 12, rect.centery - 8))
     
     @staticmethod
-    def button(surface, rect, text, theme, primary=False, icon=None):
-        """
-        Bouton avec style reference (micro).
-        primary=True : fond accent coloré
-        primary=False : fond transparent avec bordure
-        """
+    def button(surface, rect, text, theme, primary=False):
+        """Bouton — style reference"""
         font = Fonts.get(14, bold=primary)
         
         if primary:
-            # Bouton principal : fond accent + ombre
+            # Bouton principal : fond accent satiné
             pygame.draw.rect(surface, theme.ACCENT, rect, border_radius=theme.RADIUS)
+            # Légère ombre en bas pour relief
+            pygame.draw.line(surface, tuple(c//2 for c in theme.ACCENT), 
+                           (rect.x+4, rect.bottom-2), (rect.right-4, rect.bottom-2), 2)
             ts = font.render(text, True, (255,255,255))
         else:
-            # Bouton secondaire : fond léger + bordure
+            # Bouton secondaire : relief doux
             if theme.name == "A":
                 s = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
-                pygame.draw.rect(s, (255,255,255,15), s.get_rect(), border_radius=theme.RADIUS)
+                pygame.draw.rect(s, (255,255,255,12), s.get_rect(), border_radius=theme.RADIUS)
                 surface.blit(s, (rect.x, rect.y))
             else:
-                pygame.draw.rect(surface, (241,245,249), rect, border_radius=theme.RADIUS)
+                pygame.draw.rect(surface, theme.PANEL_RAISED, rect, border_radius=theme.RADIUS)
             pygame.draw.rect(surface, theme.BORDER, rect, 1, border_radius=theme.RADIUS)
             ts = font.render(text, True, theme.TEXT)
         
@@ -268,11 +316,8 @@ class Draw:
     
     @staticmethod
     def scrollbar(surface, rect, theme, scroll_pos, total_height, visible_height):
-        """Scrollbar verticale cliquable"""
-        # Track
+        """Scrollbar verticale"""
         pygame.draw.rect(surface, theme.BORDER, rect, border_radius=3)
-        
-        # Thumb (curseur)
         if total_height > visible_height:
             thumb_height = max(20, int(rect.height * visible_height / total_height))
             max_scroll = total_height - visible_height
