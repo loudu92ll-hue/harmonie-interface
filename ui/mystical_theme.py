@@ -188,32 +188,29 @@ class OrnateDrawer:
         surface.blit(text_surface, text_rect)
     
     @staticmethod
-    def draw_chat_bubble(surface, rect, is_user, text_lines, font, padding=12):
-        """Bulle de chat épurée : une seule bordure fine"""
+    def draw_message_card(surface, rect, is_user, text_lines, font, padding=10):
+        """Carte de message fine sans bulle — style Nexus"""
         if is_user:
-            bg_color = (40, 55, 90)
-            border_color = Colors.CRYSTAL_BLUE
+            # Carte utilisateur : alignée à droite, bordure bleue à droite
+            bg_color = (30, 40, 60)
+            accent_color = Colors.CRYSTAL_BLUE
+            border_side = "right"
         else:
-            bg_color = (55, 40, 80)
-            border_color = Colors.MYSTIC_GOLD
+            # Carte Harmonie : alignée à gauche, bordure dorée à gauche
+            bg_color = (35, 30, 50)
+            accent_color = Colors.MYSTIC_GOLD
+            border_side = "left"
         
-        # Ombre légère
-        OrnateDrawer.draw_shadow(surface, rect, offset=3, alpha=60, border_radius=10)
+        # Fond semi-transparent
+        card_surface = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
+        pygame.draw.rect(card_surface, (*bg_color, 200), card_surface.get_rect(), border_radius=4)
+        surface.blit(card_surface, (rect.x, rect.y))
         
-        # Fond
-        pygame.draw.rect(surface, bg_color, rect, border_radius=10)
-        
-        # UNE SEULE bordure fine
-        pygame.draw.rect(surface, border_color, rect, 1, border_radius=10)
-        
-        # Queue simple
-        queue_y = rect.y + 20
-        if is_user:
-            queue_points = [(rect.right - 3, queue_y), (rect.right + 12, queue_y + 10), (rect.right - 3, queue_y + 20)]
+        # Bordure colorée sur un seul côté (style widget)
+        if border_side == "left":
+            pygame.draw.line(surface, accent_color, (rect.x, rect.y), (rect.x, rect.bottom), 3)
         else:
-            queue_points = [(rect.left + 3, queue_y), (rect.left - 12, queue_y + 10), (rect.left + 3, queue_y + 20)]
-        pygame.draw.polygon(surface, bg_color, queue_points)
-        pygame.draw.polygon(surface, border_color, queue_points, 1)
+            pygame.draw.line(surface, accent_color, (rect.right, rect.y), (rect.right, rect.bottom), 3)
         
         # Texte
         text_y = rect.y + padding
@@ -221,6 +218,11 @@ class OrnateDrawer:
             text_surface = font.render(line, True, Colors.TEXT_PRIMARY)
             surface.blit(text_surface, (rect.x + padding, text_y))
             text_y += font.get_height() + 3
+    
+    @staticmethod
+    def draw_message_separator(surface, x1, x2, y, color=Colors.BORDER_DARK):
+        """Ligne de séparation fine entre messages"""
+        pygame.draw.line(surface, color, (x1, y), (x2, y), 1)
     
     @staticmethod
     def draw_starry_background(surface, width, height, time_offset=0):

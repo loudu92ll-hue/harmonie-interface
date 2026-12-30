@@ -55,7 +55,7 @@ class FantasyButton:
         self.text = text
         self.callback = callback
         self.hovered = False
-        self.font = Fonts.get_font(12, bold=True)
+        self.font = Fonts.get_font(14, bold=True)  # Police plus grande
     
     def draw(self, surface):
         OrnateDrawer.draw_fantasy_button(surface, self.rect, self.text, self.font, self.hovered)
@@ -67,15 +67,15 @@ class FantasyButton:
         self.hovered = self.is_clicked(pos)
 
 class ChatBubble:
-    """Bulle de chat épurée"""
+    """Carte de message style Nexus (pas de bulle)"""
     def __init__(self, text, is_user=True, max_width=500, bubble_id=None):
         self.text = text
         self.is_user = is_user
         self.max_width = max_width
         self.bubble_id = bubble_id
-        self.font = Fonts.get_font(13)
-        self.avatar_radius = 16
-        self.padding = 10
+        self.font = Fonts.get_font(16)  # Police plus grande pour lisibilité
+        self.avatar_radius = 18
+        self.padding = 12
         self.links = self._extract_links(text)
         self.link_rects = []
         self.calculate_size()
@@ -91,7 +91,7 @@ class ChatBubble:
         for word in words:
             test_line = ' '.join(current_line + [word])
             test_width = self.font.size(test_line)[0]
-            if test_width > self.max_width - 2*self.padding:
+            if test_width > self.max_width - 2*self.padding - 40:  # Espace pour avatar
                 if current_line:
                     lines.append(' '.join(current_line))
                     current_line = [word]
@@ -103,23 +103,25 @@ class ChatBubble:
             lines.append(' '.join(current_line))
         
         self.lines = lines
-        self.line_height = self.font.get_height() + 3
+        self.line_height = self.font.get_height() + 4
         self.text_height = len(lines) * self.line_height
-        self.links_height = len(self.links) * 14 if self.links else 0
-        self.width = min(self.max_width, max(self.font.size(line)[0] for line in lines) + 2*self.padding)
+        self.links_height = len(self.links) * 16 if self.links else 0
+        self.width = min(self.max_width, max(self.font.size(line)[0] for line in lines) + 2*self.padding + 40)
         self.height = self.text_height + 2*self.padding + self.links_height
     
     def draw(self, surface, x, y):
         self.link_rects = []
         
         if self.is_user:
-            bubble_x = x - self.width
+            # Utilisateur : carte alignée à droite
+            card_x = x - self.width
             avatar_x = x - self.width - self.avatar_radius*2 - 10
         else:
-            bubble_x = x + self.avatar_radius*2 + 10
+            # Harmonie : carte alignée à gauche
+            card_x = x + self.avatar_radius*2 + 10
             avatar_x = x
         
-        bubble_rect = pygame.Rect(bubble_x, y, self.width, self.height)
+        card_rect = pygame.Rect(card_x, y, self.width, self.height)
         
         # Avatar simple
         avatar_center = (avatar_x + self.avatar_radius, y + self.avatar_radius)
@@ -127,27 +129,34 @@ class ChatBubble:
         OrnateDrawer.draw_simple_medallion(surface, avatar_center, self.avatar_radius, avatar_color)
         
         # Lettre dans l'avatar
-        icon_font = Fonts.get_font(11, bold=True)
+        icon_font = Fonts.get_font(12, bold=True)
         icon_char = "U" if self.is_user else "H"
         icon_surface = icon_font.render(icon_char, True, Colors.TEXT_PRIMARY)
         icon_rect = icon_surface.get_rect(center=avatar_center)
         surface.blit(icon_surface, icon_rect)
         
-        # Bulle épurée
-        OrnateDrawer.draw_chat_bubble(surface, bubble_rect, self.is_user, self.lines, self.font, self.padding)
+        # Carte de message (pas de bulle)
+        OrnateDrawer.draw_message_card(surface, card_rect, self.is_user, self.lines, self.font, self.padding)
+        
+        # Séparateur sous la carte
+        sep_y = y + self.height + 5
+        if self.is_user:
+            OrnateDrawer.draw_message_separator(surface, card_x, card_rect.right, sep_y, Colors.CRYSTAL_BLUE)
+        else:
+            OrnateDrawer.draw_message_separator(surface, card_x, card_rect.right, sep_y, Colors.MYSTIC_GOLD)
         
         # Liens cliquables
         if self.links:
             link_y = y + self.padding + self.text_height + 3
-            link_font = Fonts.get_font(10)
+            link_font = Fonts.get_font(11)
             for i, link in enumerate(self.links):
                 link_text = f"🔗 {link[:25]}{'...' if len(link) > 25 else ''}"
                 link_surface = link_font.render(link_text, True, Colors.CRYSTAL_BLUE)
-                link_rect = link_surface.get_rect(topleft=(bubble_x + self.padding, link_y + i*14))
+                link_rect = link_surface.get_rect(topleft=(card_x + self.padding, link_y + i*16))
                 surface.blit(link_surface, link_rect)
                 self.link_rects.append((link_rect, link))
         
-        return self.height
+        return self.height + 10  # Espace pour le séparateur
     
     def check_link_click(self, pos):
         for rect, link in self.link_rects:
