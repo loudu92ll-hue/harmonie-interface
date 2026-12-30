@@ -57,6 +57,8 @@ TOKEN_BUDGETS = {
 }
 
 COMPLEX_FRAMEWORKS = {"tech", "science", "philo", "ethics"}
+COMPLEX_QUESTION_MIN_LENGTH = 80
+SHORT_COMPLEX_TOKEN_BUDGET = 128
 
 
 class ReasoningEngine:
@@ -86,19 +88,27 @@ class ReasoningEngine:
         budget = TOKEN_BUDGETS.get(framework, 96)
         if framework == "general" and len(question) < 60:
             return 64
+        if framework in COMPLEX_FRAMEWORKS and len(question) < COMPLEX_QUESTION_MIN_LENGTH:
+            return min(budget, SHORT_COMPLEX_TOKEN_BUDGET)
         if len(question) > 240:
             budget = min(budget + 32, 256)
         return budget
 
     def requires_complex_model(self, question: str) -> bool:
-        return self.analyze_question(question) in COMPLEX_FRAMEWORKS
+        return (
+            self.analyze_question(question) in COMPLEX_FRAMEWORKS
+            and len(question) >= COMPLEX_QUESTION_MIN_LENGTH
+        )
 
     def get_enhanced_prompt(self, user_query: str, environment: str = "") -> str:
         """Retourne le cadre, le contexte réel optionnel et la question."""
         framework = self.analyze_question(user_query)
         extra = FRAMEWORKS.get(framework, "")
         context = f"Contexte réel : {environment}." if framework == "env" and environment else ""
-        instructions = " ".join(part.strip() for part in (extra, context) if part)
+        table = ""
+        if re.search(r"\b(tableau|table)\b", user_query, re.IGNORECASE):
+            table = " Tableau Markdown : en-têtes non vides, séparateur valide et nombre de colonnes constant."
+        instructions = " ".join(part.strip() for part in (extra, context, table) if part)
         if instructions:
             return f"{instructions}\n\n{user_query}"
         return user_query

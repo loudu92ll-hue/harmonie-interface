@@ -1,4 +1,5 @@
 """Recherche d’images Internet via l’API publique Wikimedia Commons."""
+import re
 import uuid
 from pathlib import Path
 from typing import Optional
@@ -6,26 +7,53 @@ from typing import Optional
 import httpx
 
 
+USER_AGENT = "Harmonie/1.0 (https://github.com/loudu92ll-hue/harmonie-interface)"
+
+
+def clean_query(query: str) -> str:
+    cleaned = re.sub(
+        r"(?i)\b(montre|recherche|cherche|trouve|ouvre|image|images|photo|photos|internet|web)\b",
+        " ",
+        query,
+    )
+    cleaned = re.sub(r"(?i)\b(une|un|des|le|la|les|de|du|au|aux|sur|dans|en)\b", " ", cleaned)
+    return " ".join(cleaned.split())
+
+
 class WebImageSearch:
     def __init__(self, output_dir: Optional[Path] = None, timeout: float = 15.0):
         self.output_dir = Path(output_dir) if output_dir is not None else Path(__file__).parent.parent / "data" / "internet_images"
         self.timeout = timeout
 
+    def _get(self, url: str, **kwargs):
+        response = None
+        for _ in range(2):
+            response = httpx.get(
+                url,
+                headers={"User-Agent": USER_AGENT, "Accept": "*/*"},
+                timeout=self.timeout,
+                follow_redirects=True,
+                **kwargs,
+            )
+            if getattr(response, "status_code", 200) not in {403, 429, 500, 502, 503, 504}:
+                break
+        return response
+
     def search(self, query: str) -> Optional[dict]:
-        response = httpx.get(
+        cleaned_query = clean_query(query) or query
+        response = self._get(
             "https://commons.wikimedia.org/w/api.php",
             params={
                 "action": "query",
                 "generator": "search",
-                "gsrsearch": f"filetype:bitmap {query}",
+                "gsrsearch": f"filetype:bitmap {cleaned_query}",
                 "gsrnamespace": 6,
-                "gsrlimit": 3,
+                "gsrlimit": 5,
                 "prop": "imageinfo",
                 "iiprop": "url|mime",
                 "iiurlwidth": 640,
                 "format": "json",
             },
-            timeout=self.timeout,
         )
         response.raise_for_status()
         pages = response.json().get("query", {}).get("pages", {})
@@ -41,7 +69,7 @@ class WebImageSearch:
         return None
 
     def _download(self, url: str, title: str) -> Optional[dict]:
-        response = httpx.get(url, timeout=self.timeout, follow_redirects=True)
+        response = self._get(url)
         response.raise_for_status()
         content_type = response.headers.get("content-type", "").split(";", 1)[0].casefold()
         suffix = {

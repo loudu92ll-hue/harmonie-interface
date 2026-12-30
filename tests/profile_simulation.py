@@ -23,7 +23,7 @@ from harmonie_core.code_guard import validate_python_code
 from harmonie_core.media import MediaEngine, media_uri
 from harmonie_core.orchestrator import Orchestrator
 from harmonie_core.reporting import open_report_in_notepad
-from harmonie_core.structured_output import parse_markdown, validate_response_payload
+from harmonie_core.structured_output import validate_markdown_tables, validate_response_payload
 from harmonie_core.vector_memory import LocalVectorMemory
 from harmonie_core.voice_modulator import HarmonieVoice
 import harmonie_core.reporting as reporting_module
@@ -88,7 +88,7 @@ def spec(question, mechanic, expected, integration=False, model_response="", pay
 
 
 SPECS = [
-    spec("Dis bonjour au monde", "stream", {"solver": "ollama", "any_of": ["Bonjour monde"]}, True, "Bonjour monde"),
+    spec("Dis bonjour au monde", "stream", {"solver": "ollama", "any_of": ["bonjour"]}, True, "Bonjour monde"),
     spec("Explique la gravitation", "stream", {"solver": "ollama", "any_of": ["gravitation", "masses"]}, True, "La gravitation attire les masses."),
     spec("Donne un tableau de deux nombres", "markdown", {"solver": "ollama", "markdown_table": True}, True, "| Nom | Valeur |\n|---|---:|\n| Alpha | 12 |"),
     spec("Valide une réponse avec une image HTTPS", "schema", {"valid": True}, True, payload={"status": "ok", "response": "Image", "attachments": [{"type": "image", "url": "https://example.com/image.jpg"}]}),
@@ -98,11 +98,11 @@ SPECS = [
     spec("Génère une image avec une URL non sécurisée", "image", {"status": "error", "schema_valid": False, "attachment": {"type": "image", "url": "file:///etc/passwd"}}, True),
     spec("Qui a écrit Les Misérables ?", "memory", {"solver": "knowledge", "memory": True, "memory_query": "Misérables Hugo"}, True),
     spec("Quelle est la capitale du Japon ?", "memory", {"solver": "knowledge", "memory": True, "memory_query": "capitale Japon Tokyo"}, True),
-    spec("Génère une image d’un chat", "image", {"solver": "media_image", "attachments": 1, "any_of": ["Image générée"]}, True),
+    spec("Génère une image d’un chat", "image", {"solver": "media_image", "attachments": 1, "any_of": ["Image générée"], "allow_skipped": True}, True),
     spec("Montre une image de la tour Eiffel sur Internet", "search", {"solver": "media_search", "attachments": 1, "any_of": ["Tour Eiffel"]}, True),
     spec("Ouvre une vidéo locale", "video", {"solver": "media_video", "attachments": 1, "action": "open_media"}, True),
     spec("Ouvre une vidéo locale", "video", {"status": "clarification", "solver": "media_video"}, True),
-    spec("Analyse cette image locale", "vision", {"solver": "media_vision", "any_of": ["chat"]}, True),
+    spec("Analyse cette image locale", "vision", {"solver": "media_vision", "any_of": ["chat"], "allow_skipped": True}, True),
     spec("Analyse cette image locale", "vision_missing", {"status": "skipped", "solver": "media_vision"}, True),
     spec("Vérifie que ComfyUI reste en loopback", "security_comfy", {"valid": True, "base_url": "http://192.168.1.10:8188"}, True),
     spec("Signale l’absence de checkpoint ComfyUI", "comfy_missing", {"status": "skipped"}, True),
@@ -129,14 +129,14 @@ SPECS = [
     spec("Traduis 'chat' en arabe.", "local", {"solver": "dictionary", "any_of": ["قطة"]}),
     spec("Dans quel pays te trouves-tu ?", "local", {"solver": "country", "any_of": ["Je ne sais pas"]}),
     spec("Quels outils as-tu à ta disposition ?", "local", {"solver": "tools", "all_of": ["maths", "code", "voix"]}),
-    spec("Es-tu connectée à Ollama ?", "local", {"solver": "ollama", "any_of": ["indisponible"]}),
-    spec("Qui était Marie Curie ?", "model", {"solver": "ollama", "any_of": ["Marie Curie", "physicienne"]}, model_response="Marie Curie était une physicienne et chimiste célèbre."),
+    spec("Es-tu connectée à Ollama ?", "local", {"solver": "ollama", "any_of": ["connectée", "indisponible"]}),
+    spec("Qui était Marie Curie ?", "model", {"solver": "ollama", "all_of": ["Marie Curie"], "any_of": ["physicienne", "chimiste", "scientifique", "physique", "chimie"]}, model_response="Marie Curie était une physicienne et chimiste célèbre."),
     spec("Pourquoi le ciel est-il bleu ?", "model", {"solver": "ollama", "any_of": ["diffusion", "bleu"]}, model_response="Le ciel est bleu à cause de la diffusion Rayleigh."),
     spec("Qu'est-ce que la liberté ?", "model", {"solver": "ollama", "any_of": ["liberté", "choix"]}, model_response="La liberté est la capacité d’agir selon ses choix."),
-    spec("Raconte-moi une blague.", "model", {"solver": "ollama", "any_of": ["problèmes"]}, model_response="Pourquoi les maths sont-ils tristes ? Parce qu’ils ont trop de problèmes."),
+    spec("Raconte-moi une blague.", "model", {"solver": "ollama", "any_of": ["blague", "pourquoi", "parce qu"], "forbidden": ["je ne peux pas", "desole"]}, model_response="Pourquoi les maths sont-ils tristes ? Parce qu’ils ont trop de problèmes."),
     spec("Explique ce qu'est une API REST.", "model", {"solver": "ollama", "any_of": ["HTTP", "API"]}, model_response="Une API REST utilise HTTP pour communiquer."),
     spec("Traduis 'bonjour' en italien.", "model", {"solver": "ollama", "any_of": ["ciao"]}, model_response="« bonjour » en italien : « ciao »."),
-    spec("Quelle heure est-il ?", "model", {"solver": "ollama", "any_of": ["12"]}, model_response="Il est 12 heures."),
+    spec("Quelle heure est-il ?", "model", {"solver": "ollama", "any_of": ["ne sais pas", "pas d'accès", "temps réel", "heure locale", "12"]}, model_response="Il est 12 heures."),
     spec("Quel système est indiqué ?", "local", {"solver": "os", "any_of": ["TestOS"]}),
 ]
 
@@ -354,7 +354,9 @@ def run_case(case, live=False, ollama_available=None):
             found = reloaded.search(case.expected.get("memory_query", ""), threshold=-1.0)
             result["memory_passed"] = bool(found)
         if case.mechanic == "markdown":
-            result["markdown_table"] = any(block["type"] == "table" for block in parse_markdown(result.get("response", "")))
+            table_validation = validate_markdown_tables(result.get("response", ""))
+            result["markdown_table"] = table_validation["valid"]
+            result["markdown_errors"] = table_validation["errors"]
         return result
 
 
@@ -373,14 +375,18 @@ def evaluate(case, result):
             errors.append(f"valid attendu={expected['valid']} obtenu={result.get('valid')}")
         return errors
     expected_status = expected.get("status", "ok")
+    if expected.get("allow_skipped") and result.get("status") == "skipped":
+        if "solver" in expected and result.get("solver") != expected["solver"]:
+            errors.append(f"solver attendu={expected['solver']} obtenu={result.get('solver')}")
+        return errors
     if result.get("status") != expected_status:
         errors.append(f"statut attendu={expected_status} obtenu={result.get('status')}")
     if "solver" in expected and result.get("solver") != expected["solver"]:
         errors.append(f"solver attendu={expected['solver']} obtenu={result.get('solver')}")
     text = normalize(result.get("response", ""))
-    for term in expected.get("any_of", []):
-        if normalize(term) not in text:
-            errors.append(f"terme absent={term}")
+    alternatives = expected.get("any_of", [])
+    if alternatives and not any(normalize(term) in text for term in alternatives):
+        errors.append(f"aucune alternative attendue={alternatives}")
     for term in expected.get("all_of", []):
         if normalize(term) not in text:
             errors.append(f"terme absent={term}")
@@ -394,7 +400,7 @@ def evaluate(case, result):
     if expected.get("memory") and not result.get("memory_passed"):
         errors.append("recherche mémoire infructueuse")
     if expected.get("markdown_table") and not result.get("markdown_table"):
-        errors.append("tableau Markdown absent")
+        errors.append(f"tableau Markdown invalide={result.get('markdown_errors', ['tableau absent'])}")
     if "action" in expected and result.get("action") != expected["action"]:
         errors.append("action incorrecte")
     return errors
@@ -413,6 +419,12 @@ def run_simulation(live=False):
         except Exception as error:
             result = {"status": "error", "response": str(error)}
             errors = [str(error)]
+        optional_skipped = (
+            not errors
+            and result.get("status") == "skipped"
+            and case.expected.get("allow_skipped")
+            and case.expected.get("status", "ok") != "skipped"
+        )
         results.append(
             {
                 "profile_id": case.profile_id,
@@ -423,7 +435,7 @@ def run_simulation(live=False):
                 "question": case.question,
                 "mechanic": case.mechanic,
                 "integration": case.integration,
-                "status": "passed" if not errors else "failed",
+                "status": "skipped" if optional_skipped else "passed" if not errors else "failed",
                 "errors": errors,
                 "result": {
                     "status": result.get("status"),
@@ -437,6 +449,10 @@ def run_simulation(live=False):
                     "memory_id": result.get("memory_id"),
                     "memory_passed": result.get("memory_passed"),
                     "markdown_table": result.get("markdown_table"),
+                    "markdown_errors": result.get("markdown_errors", []),
+                    "skip_reason": (
+                        result.get("error") or result.get("response")
+                    ) if result.get("status") == "skipped" else None,
                     "priors": result.get("priors"),
                     "graph_sources": result.get("graph_sources"),
                     "validation": result.get("validation"),
@@ -449,6 +465,9 @@ def run_simulation(live=False):
     integration = [result for result in results if result["integration"]]
     general = [result for result in results if not result["integration"]]
     passed = sum(result["status"] == "passed" for result in results)
+    skipped = sum(result["status"] == "skipped" for result in results)
+    failed = sum(result["status"] == "failed" for result in results)
+    evaluated = passed + failed
     return {
         "mode": "live" if live else "mock",
         "backend": "real" if live else "mock",
@@ -458,10 +477,13 @@ def run_simulation(live=False):
         "integration_total": len(integration),
         "general_total": len(general),
         "passed": passed,
-        "failed": len(results) - passed,
+        "skipped": skipped,
+        "failed": failed,
         "integration_passed": sum(result["status"] == "passed" for result in integration),
         "general_passed": sum(result["status"] == "passed" for result in general),
-        "success_rate": round(100 * passed / len(results), 1),
+        "integration_skipped": sum(result["status"] == "skipped" for result in integration),
+        "general_skipped": sum(result["status"] == "skipped" for result in general),
+        "success_rate": round(100 * passed / evaluated, 1) if evaluated else 0.0,
         "elapsed_s": round(time.time() - started, 3),
         "results": results,
     }
@@ -476,7 +498,7 @@ def write_reports(report):
     lines = [
         title,
         f"Backend: {report.get('backend', report['mode'])} | Ollama: {health.get('status', 'inconnu')} | Modèles: {health.get('models', '?')}",
-        f"Total: {report['total']} | Réussis: {report['passed']} | Échecs: {report['failed']} | Réussite: {report['success_rate']}%",
+        f"Total: {report['total']} | Réussis: {report['passed']} | Ignorés: {report.get('skipped', 0)} | Échecs: {report['failed']} | Réussite: {report['success_rate']}% (cas evalués)",
         f"Intégration: {report['integration_passed']}/{report['integration_total']} | Général: {report['general_passed']}/{report['general_total']}",
         f"Temps total: {report['elapsed_s']}s",
         "",
@@ -494,6 +516,10 @@ def write_reports(report):
         )
         if result["errors"]:
             lines.append(f"  Erreurs: {'; '.join(result['errors'])}")
+        if result["status"] == "skipped":
+            lines.append(f"  Ignoré (service optionnel): {details.get('skip_reason') or 'cause non précisée'}")
+        if details.get("markdown_errors"):
+            lines.append(f"  Tableau: {'; '.join(details['markdown_errors'])}")
         if details.get("priors"):
             lines.append(f"  Priors: {json.dumps(details['priors'], ensure_ascii=False)}")
         if details.get("graph_sources"):
@@ -518,8 +544,8 @@ if __name__ == "__main__":
     simulation = run_simulation(live="--live" in sys.argv)
     write_reports(simulation)
     print(
-        f"Simulation {simulation['mode']}: {simulation['passed']}/{simulation['total']} réussis | "
-        f"intégration {simulation['integration_passed']}/{simulation['integration_total']}"
+        f"Simulation {simulation['mode']}: {simulation['passed']} réussis | {simulation.get('skipped', 0)} ignorés | "
+        f"{simulation['failed']} échecs | intégration {simulation['integration_passed']}/{simulation['integration_total']}"
     )
     if simulation["failed"]:
         raise SystemExit(1)

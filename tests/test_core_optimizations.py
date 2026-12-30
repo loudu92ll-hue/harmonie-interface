@@ -156,18 +156,29 @@ class ModelRoutingTests(unittest.TestCase):
         self.engine = ReasoningEngine()
 
     def test_science_uses_complex_model_and_budget(self):
-        question = "Pourquoi le ciel est-il bleu ?"
+        question = "Pourquoi le ciel est-il bleu ? Explique le mécanisme physique avec la diffusion Rayleigh et les longueurs d'onde."
         self.assertEqual(self.engine.analyze_question(question), "science")
         self.assertTrue(self.engine.requires_complex_model(question))
         self.assertGreaterEqual(self.engine.get_token_budget(question), 256)
 
     def test_complex_categories(self):
         for question in [
-            "Explique ce qu'est une API REST.",
-            "Qu'est-ce que la liberté ?",
+            "Explique ce qu'est une API REST en détaillant les méthodes HTTP, les codes de statut et la sérialisation JSON.",
+            "Qu'est-ce que la liberté ? Discute la définition, les arguments philosophiques et les limites de ce concept.",
         ]:
             with self.subTest(question=question):
                 self.assertTrue(self.engine.requires_complex_model(question))
+
+    def test_short_complex_questions_use_fast_model_and_reduced_budget(self):
+        for question in [
+            "Explique la gravitation",
+            "Pourquoi le ciel est-il bleu ?",
+            "Qu'est-ce que la liberté ?",
+            "Explique ce qu'est une API REST.",
+        ]:
+            with self.subTest(question=question):
+                self.assertFalse(self.engine.requires_complex_model(question))
+                self.assertLessEqual(self.engine.get_token_budget(question), 128)
 
     def test_creative_uses_fast_model(self):
         self.assertFalse(self.engine.requires_complex_model("Raconte-moi une blague."))

@@ -77,15 +77,27 @@ class OrchestratorTests(unittest.TestCase):
             complex_model.assert_not_called()
 
     def test_science_uses_complex_model(self):
+        question = "Pourquoi le ciel est-il bleu ? Explique le mécanisme physique avec la diffusion Rayleigh et les longueurs d'onde."
         with patch.object(orchestrator_module, "generate") as fast, patch.object(
             orchestrator_module,
             "generate_complex",
             return_value={"status": "ok", "response": "diffusion", "model": "qwen3.5:4b"},
         ) as complex_model:
-            result = self.orchestrator.answer("Pourquoi le ciel est-il bleu ?", self.context)
+            result = self.orchestrator.answer(question, self.context)
             self.assertEqual(result["model"], "qwen3.5:4b")
             complex_model.assert_called_once()
             fast.assert_not_called()
+
+    def test_short_science_uses_fast_model(self):
+        with patch.object(
+            orchestrator_module,
+            "generate",
+            return_value={"status": "ok", "response": "diffusion", "model": "llama3.2:1b"},
+        ) as fast, patch.object(orchestrator_module, "generate_complex") as complex_model:
+            result = self.orchestrator.answer("Pourquoi le ciel est-il bleu ?", self.context)
+            self.assertEqual(result["model"], "llama3.2:1b")
+            fast.assert_called_once()
+            complex_model.assert_not_called()
 
     def test_unavailable_ollama_is_skipped(self):
         result = self.orchestrator.answer(

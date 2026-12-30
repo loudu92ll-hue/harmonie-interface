@@ -10,11 +10,11 @@ sys.path.insert(0, str(ROOT))
 
 import harmonie_core.orchestrator as orchestrator_module
 from harmonie_connectors.comfyui_client import ComfyUIClient
-from harmonie_connectors.web_image_search import WebImageSearch
+from harmonie_connectors.web_image_search import WebImageSearch, clean_query
 from harmonie_core.media import MediaEngine, detect_media_request, media_uri
 from harmonie_core.orchestrator import Orchestrator
 from harmonie_core.reporting import open_report_in_notepad
-from harmonie_core.structured_output import parse_markdown, validate_response_payload
+from harmonie_core.structured_output import parse_markdown, validate_markdown_tables, validate_response_payload
 from harmonie_core.vector_memory import LocalVectorMemory
 
 
@@ -44,6 +44,14 @@ class ExtendedTests(unittest.TestCase):
         blocks = parse_markdown("## Tableau\n| Nom | Valeur |\n|---|---:|\n| Alpha | 12 |")
         self.assertEqual([block["type"] for block in blocks], ["heading", "table"])
         self.assertEqual(blocks[1]["rows"], [["Alpha", "12"]])
+
+    def test_markdown_table_validation_rejects_blank_headers(self):
+        validation = validate_markdown_tables("|   | 1 |\n| --- | --- |\n| 1 | 2 |")
+        self.assertFalse(validation["valid"])
+        self.assertTrue(validation["errors"])
+
+    def test_image_query_is_cleaned(self):
+        self.assertEqual(clean_query("Montre une image de la tour Eiffel sur Internet"), "tour Eiffel")
 
     def test_response_schema_accepts_https_media(self):
         payload = {

@@ -103,6 +103,23 @@ def parse_markdown(text: str) -> List[Dict[str, Any]]:
     return blocks
 
 
+def validate_markdown_tables(text: str) -> Dict[str, Any]:
+    tables = [block for block in parse_markdown(text) if block["type"] == "table"]
+    errors = []
+    if not tables:
+        errors.append("Tableau Markdown absent.")
+    for table in tables:
+        headers = table.get("headers", [])
+        rows = table.get("rows", [])
+        if not headers or any(not header for header in headers):
+            errors.append("Les en-têtes du tableau doivent être non vides.")
+        if not rows:
+            errors.append("Le tableau doit contenir au moins une ligne de données.")
+        if any(len(row) != len(headers) for row in rows):
+            errors.append("Chaque ligne du tableau doit avoir le même nombre de colonnes que les en-têtes.")
+    return {"valid": not errors, "errors": errors, "tables": len(tables)}
+
+
 def markdown_to_plain_text(text: str) -> str:
     """Produit une version lisible par la synthèse vocale et les vieilles bulles."""
     rendered = []

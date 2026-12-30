@@ -119,7 +119,7 @@ def scenario_ethics():
         return_value={"status": "ok", "response": response, "total_tokens": 20},
     ):
         result = Orchestrator().answer(
-            "Débat éthique nuancé sur la liberté",
+            "Débat éthique nuancé sur la liberté : compare l’autonomie individuelle, les inégalités et les responsabilités collectives.",
             context={"os": "Test", "ollama": True},
             ollama_available=True,
         )

@@ -24,6 +24,16 @@ class ProfileSimulationTests(unittest.TestCase):
             self.assertTrue(case.mechanic)
             self.assertIsInstance(case.expected, dict)
 
+    def test_any_of_accepts_one_semantic_alternative(self):
+        case = next(case for case in simulation.CASES if case.question == "Dis bonjour au monde")
+        result = {"status": "ok", "solver": "ollama", "response": "Bonjour !"}
+        self.assertEqual(simulation.evaluate(case, result), [])
+
+    def test_optional_service_can_be_reported_as_skipped(self):
+        case = next(case for case in simulation.CASES if case.question == "Génère une image d’un chat")
+        result = {"status": "skipped", "solver": "media_image", "response": "Checkpoint absent"}
+        self.assertEqual(simulation.evaluate(case, result), [])
+
     def test_mock_simulation_passes_all_profiles(self):
         report = simulation.run_simulation()
         self.assertEqual(report["total"], 50)
