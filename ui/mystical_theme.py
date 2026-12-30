@@ -66,21 +66,39 @@ class Colors:
 # === CHARGEMENT DES ASSETS ===
 
 class Assets:
-    """Charge et met en cache les assets PNG"""
+    """Charge et met en cache les assets PNG avec redimensionnement"""
     _cache = {}
     
+    # Tailles par défaut (réduites pour ne pas envahir l'interface)
+    DEFAULT_SIZES = {
+        "gem": 20,
+        "corner": 40,
+        "feather": 40,
+        "constellation": 200,
+    }
+    
     @staticmethod
-    def load(name: str) -> pygame.Surface:
-        """Charge une image PNG"""
-        if name in Assets._cache:
-            return Assets._cache[name]
+    def load(name: str, target_size: int = None) -> pygame.Surface:
+        """Charge une image PNG et la redimensionne si target_size est specsifié"""
+        cache_key = f"{name}_{target_size}"
+        if cache_key in Assets._cache:
+            return Assets._cache[cache_key]
         
         path = ASSETS_DIR / name
         if path.exists():
             try:
                 img = pygame.image.load(str(path))
                 img = img.convert_alpha()
-                Assets._cache[name] = img
+                
+                if target_size:
+                    w, h = img.get_size()
+                    if w > target_size or h > target_size:
+                        scale = target_size / max(w, h)
+                        new_w = int(w * scale)
+                        new_h = int(h * scale)
+                        img = pygame.transform.smoothscale(img, (new_w, new_h))
+                
+                Assets._cache[cache_key] = img
                 return img
             except Exception as e:
                 print(f"Erreur chargement {name}: {e}")
@@ -88,7 +106,7 @@ class Assets:
     
     @staticmethod
     def get_gem(color: str = "amethyst") -> pygame.Surface:
-        return Assets.load(f"gem_{color}.png")
+        return Assets.load(f"gem_{color}.png", target_size=Assets.DEFAULT_SIZES["gem"])
     
     @staticmethod
     def get_nebula(color: str = "violet") -> pygame.Surface:
@@ -96,15 +114,15 @@ class Assets:
     
     @staticmethod
     def get_constellation(idx: int = 1) -> pygame.Surface:
-        return Assets.load(f"constellation_{idx}.png")
+        return Assets.load(f"constellation_{idx}.png", target_size=Assets.DEFAULT_SIZES["constellation"])
     
     @staticmethod
     def get_feather() -> pygame.Surface:
-        return Assets.load("feather.png")
+        return Assets.load("feather.png", target_size=Assets.DEFAULT_SIZES["feather"])
     
     @staticmethod
     def get_corner(gem_color: str = "amethyst") -> pygame.Surface:
-        return Assets.load(f"corner_{gem_color}.png")
+        return Assets.load(f"corner_{gem_color}.png", target_size=Assets.DEFAULT_SIZES["corner"])
     
     @staticmethod
     def get_side_border(gem_color: str = "amethyst") -> pygame.Surface:
@@ -175,45 +193,36 @@ class OrnateDrawer:
             surface.blit(glow_surface, (center[0] - glow_radius, center[1] - glow_radius))
     
     @staticmethod
-    def draw_ornate_border_v3(surface, rect, gem_color="amethyst"):
-        """Bordure ornée avec gemmes aux coins et aux milieux"""
+    def draw_ornate_border_v3(surface, rect, gem_color="amethyst", show_gems=True):
+        """Bordure ornée avec gemmes aux coins uniquement"""
         # Ombre
         OrnateDrawer.draw_shadow(surface, rect, offset=3, alpha=80, border_radius=8)
         
         # Bordure extérieure
-        pygame.draw.rect(surface, Colors.BORDER_ORNATE_DARK, rect, 4, border_radius=8)
+        pygame.draw.rect(surface, Colors.BORDER_ORNATE_DARK, rect, 3, border_radius=8)
         # Bordure intérieure
-        inner = rect.inflate(-6, -6)
-        pygame.draw.rect(surface, Colors.BORDER_ORNATE, inner, 2, border_radius=6)
+        inner = rect.inflate(-5, -5)
+        pygame.draw.rect(surface, Colors.BORDER_ORNATE, inner, 1, border_radius=6)
         
-        # Coins avec motifs ornés
+        if not show_gems:
+            return
+        
+        # Coins avec motifs ornés (petits)
         corner_img = Assets.get_corner(gem_color)
         if corner_img:
             cs = corner_img.get_width()
+            offset = cs // 3
             # Coin haut-gauche
-            surface.blit(corner_img, (rect.left - cs//4, rect.top - cs//4))
-            # Coin haut-droit (flippé horizontalement)
+            surface.blit(corner_img, (rect.left - offset, rect.top - offset))
+            # Coin haut-droit
             flipped = pygame.transform.flip(corner_img, True, False)
-            surface.blit(flipped, (rect.right - cs + cs//4, rect.top - cs//4))
-            # Coin bas-gauche (flippé verticalement)
+            surface.blit(flipped, (rect.right - cs + offset, rect.top - offset))
+            # Coin bas-gauche
             flipped = pygame.transform.flip(corner_img, False, True)
-            surface.blit(flipped, (rect.left - cs//4, rect.bottom - cs + cs//4))
-            # Coin bas-droit (flippé dans les deux sens)
+            surface.blit(flipped, (rect.left - offset, rect.bottom - cs + offset))
+            # Coin bas-droit
             flipped = pygame.transform.flip(corner_img, True, True)
-            surface.blit(flipped, (rect.right - cs + cs//4, rect.bottom - cs + cs//4))
-        
-        # Gemmes aux milieux des bords
-        gem = Assets.get_gem(gem_color)
-        if gem:
-            gs = gem.get_width()
-            # Milieu haut
-            surface.blit(gem, (rect.centerx - gs//2, rect.top - gs//2))
-            # Milieu bas
-            surface.blit(gem, (rect.centerx - gs//2, rect.bottom - gs//2))
-            # Milieu gauche
-            surface.blit(gem, (rect.left - gs//2, rect.centery - gs//2))
-            # Milieu droit
-            surface.blit(gem, (rect.right - gs//2, rect.centery - gs//2))
+            surface.blit(flipped, (rect.right - cs + offset, rect.bottom - cs + offset))
     
     @staticmethod
     def draw_medallion_v3(surface, center, radius, color, gem_color="sapphire", glow=True):
@@ -272,15 +281,6 @@ class OrnateDrawer:
         pygame.draw.rect(surface, Colors.MYSTIC_GOLD_DARK, rect, 2, border_radius=6)
         inner = rect.inflate(-4, -4)
         pygame.draw.rect(surface, Colors.MYSTIC_GOLD, inner, 1, border_radius=4)
-        
-        # Gemmes aux extrémités
-        gem = Assets.get_gem("sapphire")
-        if gem:
-            gs = gem.get_width()
-            # Extrémité gauche
-            surface.blit(gem, (rect.left - gs//2, rect.centery - gs//2))
-            # Extrémité droite
-            surface.blit(gem, (rect.right - gs//2, rect.centery - gs//2))
         
         # Label
         if label:
@@ -354,18 +354,18 @@ class OrnateDrawer:
             text_y += font.get_height() + 4
     
     @staticmethod
-    def draw_side_borders(surface, rect, gem_color="amethyst"):
-        """Bordures latérales ornées"""
+    def draw_side_borders(surface, rect, gem_color="amethyst", enabled=False):
+        """Bordures latérales ornées (désactivées par défaut)"""
+        if not enabled:
+            return
         side_img = Assets.get_side_border(gem_color)
         if side_img:
             sh = side_img.get_height()
             sw = side_img.get_width()
-            # Gauche
             y = rect.top
             while y < rect.bottom:
                 surface.blit(side_img, (rect.left - sw//2, y))
                 y += sh
-            # Droite (flippé)
             flipped = pygame.transform.flip(side_img, True, False)
             y = rect.top
             while y < rect.bottom:
