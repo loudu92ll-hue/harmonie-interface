@@ -14,7 +14,7 @@ import os
 import platform
 from ui.mystical_theme import Fonts, Draw, ThemeA, ThemeB
 from ui.icons import load_all_icons
-from harmonie_connectors.ollama_client import generate, healthcheck, close as close_ollama
+from harmonie_connectors.ollama_client import generate, generate_complex, healthcheck, close as close_ollama
 from harmonie_core.voice_modulator import HarmonieVoice
 from harmonie_core.conversation_manager import ConversationManager
 from harmonie_core.speech_to_text import SpeechToText
@@ -316,7 +316,12 @@ class HarmonieApp:
                         f"Ollama={'ok' if self.ollama_ok else 'indisponible'}; outils=maths,code,voix"
                     )
                     prompt = self.reasoning.get_enhanced_prompt(user_text, environment=environment)
-                    result = generate(
+                    generate_func = (
+                        generate_complex
+                        if self.reasoning.requires_complex_model(user_text)
+                        else generate
+                    )
+                    result = generate_func(
                         prompt,
                         system=self.reasoning.system_prompt,
                         max_tokens=self.reasoning.get_token_budget(user_text),

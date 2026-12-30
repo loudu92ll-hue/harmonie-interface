@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from harmonie_connectors.ollama_client import generate, healthcheck, close as close_ollama
+from harmonie_connectors.ollama_client import generate, generate_complex, healthcheck, close as close_ollama
 from harmonie_core.code_generator import generate_code, is_code_request
 from harmonie_core.math_engine import MathEngine
 from harmonie_core.logic_engine import LogicEngine
@@ -137,7 +137,8 @@ def answer_question(
         "outils=maths,code,voix"
     )
     prompt = reasoning.get_enhanced_prompt(question, environment=environment)
-    result = generate(
+    generate_func = generate_complex if reasoning.requires_complex_model(question) else generate
+    result = generate_func(
         prompt,
         system=reasoning.system_prompt,
         max_tokens=reasoning.get_token_budget(question),

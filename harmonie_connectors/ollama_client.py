@@ -10,6 +10,7 @@ from harmonie_core.compression import compress_text, decompress_text
 
 OLLAMA_URL = "http://127.0.0.1:11434"
 DEFAULT_MODEL = "llama3.2:1b"
+COMPLEX_MODEL = "qwen3.5:4b"
 DEFAULT_TIMEOUT = 30.0
 MAX_TOKENS = 128
 TEMPERATURE = 0.7
@@ -186,6 +187,26 @@ def generate(
         return {"status": "error", "error": "Timeout", "elapsed_s": round(time.time() - start_time, 2)}
     except Exception as e:
         return {"status": "error", "error": str(e), "elapsed_s": round(time.time() - start_time, 2)}
+
+
+def generate_complex(
+    prompt: str,
+    system: str = SYSTEM_PROMPT,
+    max_tokens: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Utilise le modèle 4B si disponible, avec repli sur le modèle rapide."""
+    health = healthcheck()
+    if health["status"] == "ok" and COMPLEX_MODEL not in health.get("model_list", []):
+        fallback = generate(prompt, model=DEFAULT_MODEL, system=system, max_tokens=max_tokens)
+        fallback["fallback_to_default"] = True
+        return fallback
+
+    result = generate(prompt, model=COMPLEX_MODEL, system=system, max_tokens=max_tokens)
+    if result.get("status") == "error":
+        fallback = generate(prompt, model=DEFAULT_MODEL, system=system, max_tokens=max_tokens)
+        fallback["fallback_to_default"] = True
+        return fallback
+    return result
 
 
 def close() -> None:

@@ -2,6 +2,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -145,6 +146,62 @@ class EnvironmentContextTests(unittest.TestCase):
             environment="OS=Windows; Ollama=ok",
         )
         self.assertNotIn("Contexte réel", prompt)
+
+
+class ModelRoutingTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = ReasoningEngine()
+
+    def test_science_uses_complex_model_and_budget(self):
+        question = "Pourquoi le ciel est-il bleu ?"
+        self.assertEqual(self.engine.analyze_question(question), "science")
+        self.assertTrue(self.engine.requires_complex_model(question))
+        self.assertGreaterEqual(self.engine.get_token_budget(question), 256)
+
+    def test_complex_categories(self):
+        for question in [
+            "Explique ce qu'est une API REST.",
+            "Qu'est-ce que la liberté ?",
+            "Raconte-moi une blague.",
+        ]:
+            with self.subTest(question=question):
+                self.assertTrue(self.engine.requires_complex_model(question))
+
+    def test_general_question_stays_on_fast_model(self):
+        self.assertFalse(self.engine.requires_complex_model("Quelle est la capitale du Japon ?"))
+
+
+class ComplexModelFallbackTests(unittest.TestCase):
+    def test_fallback_when_complex_model_is_not_installed(self):
+        with patch.object(
+            ollama_client,
+            "healthcheck",
+            return_value={"status": "ok", "model_list": [ollama_client.DEFAULT_MODEL]},
+        ), patch.object(
+            ollama_client,
+            "generate",
+            return_value={"status": "ok", "response": "fallback"},
+        ) as fake_generate:
+            result = ollama_client.generate_complex("test")
+            self.assertTrue(result["fallback_to_default"])
+            self.assertEqual(
+                fake_generate.call_args.kwargs["model"],
+                ollama_client.DEFAULT_MODEL,
+            )
+
+    def test_fallback_after_complex_model_error(self):
+        with patch.object(
+            ollama_client,
+            "healthcheck",
+            return_value={"status": "ok", "model_list": [ollama_client.COMPLEX_MODEL]},
+        ), patch.object(
+            ollama_client,
+            "generate",
+            side_effect=[{"status": "error"}, {"status": "ok", "response": "fallback"}],
+        ) as fake_generate:
+            result = ollama_client.generate_complex("test")
+            self.assertEqual(fake_generate.call_count, 2)
+            self.assertTrue(result["fallback_to_default"])
 
 
 class FakeResponse:

@@ -9,11 +9,12 @@ SYSTEM_PROMPT = "Tu es Harmonie. Réponds en français, directement, sans invent
 FRAMEWORKS = {
     "math": " Maths : résultat → formule → vérification. Notations : f(x), lim, ∑, ∂f/∂x, P(A|B)=P(A∩B)/P(B).",
     "logic": " Logique : prémisses → conclusion ; vérifie la validité.",
-    "tech": " Technique : précis et concis.",
-    "philo": " Philosophie de l’IA : définition → argument → limite ; ne prétends pas avoir conscience.",
+    "tech": " Technique : définition précise et concise ; utilise les termes exacts.",
+    "science": " Science : mécanisme ou définition exact, court et vérifiable.",
+    "philo": " Philosophie : définition → argument → limite ; réponds directement sans prétendre avoir conscience.",
     "ethics": " Éthique : principe → conséquence → décision.",
     "env": " Environnement : utilise uniquement le contexte réel ; si absent, dis je ne sais pas.",
-    "creative": " Crée brièvement, sans remplissage.",
+    "creative": " Crée brièvement et complètement ; pour une blague, inclus la chute.",
     "general": "",
 }
 
@@ -25,6 +26,10 @@ KEYWORDS = {
     "logic": [
         "logique", "démonstration", "prouver", "conséquence", "si tous",
         "prochain nombre", "séquence", "mammifère",
+    ],
+    "science": [
+        "ciel", "bleu", "gravitation", "gravité", "évolution", "darwin", "atome",
+        "planète", "physique", "chimie", "biologie", "espèces", "especes",
     ],
     "tech": ["code", "python", "programme", "api", "docker", "algorithm", "technique"],
     "philo": [
@@ -43,12 +48,15 @@ TOKEN_BUDGETS = {
     "general": 96,
     "logic": 128,
     "math": 160,
-    "philo": 192,
-    "ethics": 160,
+    "science": 256,
+    "philo": 256,
+    "ethics": 192,
     "env": 128,
-    "tech": 192,
-    "creative": 128,
+    "tech": 256,
+    "creative": 192,
 }
+
+COMPLEX_FRAMEWORKS = {"tech", "science", "philo", "ethics", "creative"}
 
 
 class ReasoningEngine:
@@ -81,6 +89,9 @@ class ReasoningEngine:
         if len(question) > 240:
             budget = min(budget + 32, 256)
         return budget
+
+    def requires_complex_model(self, question: str) -> bool:
+        return self.analyze_question(question) in COMPLEX_FRAMEWORKS
 
     def get_enhanced_prompt(self, user_query: str, environment: str = "") -> str:
         """Retourne le cadre, le contexte réel optionnel et la question."""
