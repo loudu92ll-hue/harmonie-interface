@@ -78,7 +78,7 @@ class ChatBubble:
         self.max_width = max_width
         self.bubble_id = bubble_id
         self.font = Fonts.get_font(13)
-        self.avatar_radius = 22
+        self.avatar_radius = 18  # Réduit pour être proportionné au texte
         self.padding = 12
         self.links = self._extract_links(text)
         self.images = self._extract_images(text)
@@ -175,15 +175,21 @@ class HarmonieApp:
         
         # Charger les paramètres
         self.settings = SettingsManager()
-        w = self.settings.get("window_width", 1200)
-        h = self.settings.get("window_height", 800)
-        gem_theme = self.settings.get("gem_theme", "amethyst")
-        nebula_theme = self.settings.get("nebula_theme", "violet")
         
-        self.gem_theme = gem_theme
-        self.nebula_theme = nebula_theme
+        # Taille de fenêtre fixe au démarrage + centrage
+        w, h = 1000, 700  # Taille par défaut
+        
+        # Centrer la fenêtre sur l'écran
+        info = pygame.display.Info()
+        screen_w, screen_h = info.current_w, info.current_h
+        x = (screen_w - w) // 2
+        y = (screen_h - h) // 2
+        
+        self.gem_theme = self.settings.get("gem_theme", "amethyst")
+        self.nebula_theme = self.settings.get("nebula_theme", "violet")
         
         self.screen = pygame.display.set_mode((w, h), pygame.RESIZABLE)
+        pygame.display.move(x, y)  # Centrer la fenêtre
         pygame.display.set_caption("Harmonie - Mystical Fantasy AI Assistant")
         self.clock = pygame.time.Clock()
         self.running = True
@@ -320,6 +326,19 @@ class HarmonieApp:
             self.mic_medallion.icon_text = "STOP"
             self.stt.start_recording()
             self.voice.speak("Je vous écoute... Parlez maintenant.", add_personality=False)
+            
+            # Arrêt automatique après 10 secondes
+            threading.Timer(10.0, self._auto_stop_recording).start()
+    
+    def _auto_stop_recording(self):
+        """Arrête automatiquement l'enregistrement après un timeout"""
+        if self.is_recording:
+            self.is_recording = False
+            self.mic_active = False
+            self.mic_medallion.color = Colors.TEXT_SECONDARY
+            self.mic_medallion.icon_text = "MIC"
+            self.voice.speak("Fin de l'enregistrement.", add_personality=False)
+            threading.Thread(target=self._process_recording, daemon=True).start()
     
     def _process_recording(self):
         """Traite l'enregistrement audio dans un thread"""
@@ -350,7 +369,9 @@ class HarmonieApp:
         threading.Thread(target=self._ask_ollama, args=(user_text,), daemon=True).start()
     
     def _ask_ollama(self, user_text: str):
-        thinking_bubble = ChatBubble("Je réfléchis...", is_user=False, bubble_id=len(self.messages))
+        # Bubble de réflexion avec ID unique
+        thinking_id = f"thinking_{time.time()}_{id(user_text)}"
+        thinking_bubble = ChatBubble("Je réfléchis...", is_user=False, bubble_id=thinking_id)
         self.messages.append(thinking_bubble)
         
         try:
@@ -365,10 +386,10 @@ class HarmonieApp:
             reply = f"Erreur de connexion : {str(e)}"
             elapsed = 0
         
-        if self.messages and self.messages[-1] == thinking_bubble:
-            self.messages.pop()
+        # Supprimer la bubble de réflexion par ID
+        self.messages = [m for m in self.messages if m.bubble_id != thinking_id]
         
-        response_bubble = ChatBubble(reply, is_user=False, bubble_id=len(self.messages))
+        response_bubble = ChatBubble(reply, is_user=False, bubble_id=f"response_{time.time()}")
         self.messages.append(response_bubble)
         self.conv_mgr.add_message("assistant", reply, {"elapsed_s": elapsed})
         
