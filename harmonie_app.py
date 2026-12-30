@@ -203,9 +203,8 @@ class HarmonieApp:
         # Ombre du header
         OrnateDrawer.draw_shadow(self.screen, self.header_rect, offset=4, alpha=100, border_radius=15)
         
-        # Fond avec dégradé
-        OrnateDrawer.draw_gradient_rect(self.screen, self.header_rect, Colors.PANEL_BG_LIGHT, Colors.PANEL_BG, "vertical")
-        pygame.draw.rect(self.screen, self.header_rect, border_radius=15)
+        # Fond avec dégradé (coins arrondis)
+        OrnateDrawer.draw_gradient_rect(self.screen, self.header_rect, Colors.PANEL_BG_LIGHT, Colors.PANEL_BG, "vertical", border_radius=15)
         
         # Bordure ornée
         OrnateDrawer.draw_ornate_border_v2(self.screen, self.header_rect, Colors.MYSTIC_GOLD, 3)
@@ -245,9 +244,8 @@ class HarmonieApp:
         # Ombre
         OrnateDrawer.draw_shadow(self.screen, sidebar_rect, offset=4, alpha=100, border_radius=15)
         
-        # Fond avec dégradé
-        OrnateDrawer.draw_gradient_rect(self.screen, sidebar_rect, Colors.PANEL_BG_LIGHT, Colors.PANEL_BG, "vertical")
-        pygame.draw.rect(self.screen, sidebar_rect, border_radius=15)
+        # Fond avec dégradé (coins arrondis)
+        OrnateDrawer.draw_gradient_rect(self.screen, sidebar_rect, Colors.PANEL_BG_LIGHT, Colors.PANEL_BG, "vertical", border_radius=15)
         
         # Bordure
         OrnateDrawer.draw_ornate_border_v2(self.screen, sidebar_rect, Colors.MYSTIC_GOLD_DARK, 2)
@@ -262,9 +260,8 @@ class HarmonieApp:
         # Ombre
         OrnateDrawer.draw_shadow(self.screen, self.chat_rect, offset=4, alpha=100, border_radius=15)
         
-        # Fond avec dégradé
-        OrnateDrawer.draw_gradient_rect(self.screen, self.chat_rect, Colors.PANEL_BG_LIGHT, Colors.PANEL_BG, "vertical")
-        pygame.draw.rect(self.screen, self.chat_rect, border_radius=15)
+        # Fond avec dégradé (coins arrondis)
+        OrnateDrawer.draw_gradient_rect(self.screen, self.chat_rect, Colors.PANEL_BG_LIGHT, Colors.PANEL_BG, "vertical", border_radius=15)
         
         # Bordure
         OrnateDrawer.draw_ornate_border_v2(self.screen, self.chat_rect, Colors.MYSTIC_GOLD_DARK, 2)
@@ -285,8 +282,7 @@ class HarmonieApp:
         input_bg = Colors.BUTTON_ACTIVE if self.input_active else Colors.BUTTON_BG
         OrnateDrawer.draw_shadow(self.screen, self.input_rect, offset=3, alpha=80, border_radius=10)
         
-        OrnateDrawer.draw_gradient_rect(self.screen, self.input_rect, input_bg, Colors.BUTTON_BG, "vertical")
-        pygame.draw.rect(self.screen, self.input_rect, border_radius=10)
+        OrnateDrawer.draw_gradient_rect(self.screen, self.input_rect, input_bg, Colors.BUTTON_BG, "vertical", border_radius=10)
         OrnateDrawer.draw_ornate_border_v2(self.screen, self.input_rect, Colors.MYSTIC_GOLD, 2)
         
         # Texte d'input
@@ -321,8 +317,7 @@ class HarmonieApp:
         
         OrnateDrawer.draw_shadow(self.screen, status_rect, offset=2, alpha=60, border_radius=10)
         
-        OrnateDrawer.draw_gradient_rect(self.screen, status_rect, Colors.PANEL_BG_LIGHT, Colors.PANEL_BG, "vertical")
-        pygame.draw.rect(self.screen, status_rect, border_radius=10)
+        OrnateDrawer.draw_gradient_rect(self.screen, status_rect, Colors.PANEL_BG_LIGHT, Colors.PANEL_BG, "vertical", border_radius=10)
         OrnateDrawer.draw_ornate_border_v2(self.screen, status_rect, Colors.MYSTIC_GOLD_DARK, 1)
         
         status_text = self.label_font.render(
