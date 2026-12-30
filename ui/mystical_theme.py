@@ -1,7 +1,7 @@
 """
-Harmonie - Thèmes (version zéro)
+Harmonie - Thèmes et dessin (version complète)
 Thème A : Dark Glassmorphism | Thème B : Light Editorial
-Basé sur la maquette de référence utilisateur
+Avec scroll, coins arrondis, icônes style référence
 """
 import pygame
 import math
@@ -10,55 +10,45 @@ import math
 
 class ThemeA:
     name = "A"
-    
-    # Couleurs exactes de la maquette
-    BG_CENTER = (15, 19, 26)      # #0F131A
-    BG_EDGE = (22, 27, 38)        # #161B26
-    PANEL = (255, 255, 255, 10)   # rgba(255,255,255,0.04)
-    BORDER = (255, 255, 255, 20)  # rgba(255,255,255,0.08)
-    
-    ACCENT = (59, 130, 246)       # #3B82F6
+    BG_CENTER = (15, 19, 26)
+    BG_EDGE = (22, 27, 38)
+    PANEL = (255, 255, 255, 10)
+    BORDER = (255, 255, 255, 20)
+    ACCENT = (59, 130, 246)
     TEXT = (255, 255, 255)
     TEXT_DIM = (148, 163, 184)
-    
     AVATAR_H = (59, 130, 246)
     AVATAR_U = (148, 163, 184)
     ONLINE = (34, 197, 94)
-    
     MANA = (59, 130, 246)
     MANA_BG = (30, 41, 59)
     ENERGY = (239, 68, 68)
     ENERGY_BG = (69, 26, 26)
-    
     RADIUS = 8
     RADIUS_BUBBLE = 12
+    RADIUS_WINDOW = 12
 
 # === THÈME B : LIGHT EDITORIAL ===
 
 class ThemeB:
     name = "B"
-    
-    # Couleurs exactes de la maquette
-    BG = (248, 250, 252)          # #F8FAFC
+    BG = (248, 250, 252)
     PANEL = (255, 255, 255)
-    BORDER = (226, 232, 240)      # #E2E8F0
-    GRID = (241, 245, 249)        # Micro-grille
-    
-    ACCENT = (59, 130, 246)       # #3B82F6
-    TEXT = (15, 23, 42)           # slate-900
-    TEXT_DIM = (100, 116, 139)    # slate-500
-    
+    BORDER = (226, 232, 240)
+    GRID = (241, 245, 249)
+    ACCENT = (59, 130, 246)
+    TEXT = (15, 23, 42)
+    TEXT_DIM = (100, 116, 139)
     AVATAR_H = (59, 130, 246)
     AVATAR_U = (100, 116, 139)
     ONLINE = (34, 197, 94)
-    
     MANA = (59, 130, 246)
     MANA_BG = (219, 234, 254)
     ENERGY = (239, 68, 68)
     ENERGY_BG = (254, 226, 226)
-    
     RADIUS = 8
     RADIUS_BUBBLE = 12
+    RADIUS_WINDOW = 12
 
 # === POLICES ===
 
@@ -68,30 +58,19 @@ class Fonts:
     
     @staticmethod
     def _get_font_path():
-        """Trouve une police TTF nette (Segoe UI sur Windows)"""
         if Fonts._font_path is not None:
             return Fonts._font_path
-        
         import os
         import platform
-        
         if platform.system() == "Windows":
-            candidates = [
-                "C:/Windows/Fonts/segoeui.ttf",
-                "C:/Windows/Fonts/segoeuib.ttf",  # Bold
-            ]
+            candidates = ["C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/segoeuib.ttf"]
         else:
-            candidates = [
-                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-                "/System/Library/Fonts/Helvetica.ttc",
-            ]
-        
+            candidates = ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"]
         for path in candidates:
             if os.path.exists(path):
                 Fonts._font_path = path
                 return path
-        
-        return None  # Fallback sur police pygame par défaut
+        return None
     
     @staticmethod
     def get(size, bold=False):
@@ -107,7 +86,6 @@ class Fonts:
                     return f
                 except:
                     pass
-            # Fallback sur police pygame par défaut
             f = pygame.font.Font(None, size)
             if bold:
                 f.set_bold(True)
@@ -117,7 +95,7 @@ class Fonts:
 # === DESSIN ===
 
 class Draw:
-    """Fonctions de dessin simples pour les deux thèmes"""
+    """Fonctions de dessin complete"""
     
     @staticmethod
     def get_theme(name):
@@ -125,9 +103,8 @@ class Draw:
     
     @staticmethod
     def bg(surface, w, h, theme, t=0):
-        """Fond selon le thème"""
+        """Fond avec coins arrondis de fenetre"""
         if theme.name == "A":
-            # Dégradé radial simple
             cx, cy = w // 2, h // 2
             max_d = math.sqrt(cx**2 + cy**2)
             for y in range(0, h, 4):
@@ -137,7 +114,6 @@ class Draw:
                     col = tuple(int(theme.BG_CENTER[i]*(1-r) + theme.BG_EDGE[i]*r) for i in range(3))
                     pygame.draw.rect(surface, col, (x, y, 4, 4))
         else:
-            # Fond clair + micro-grille
             pygame.draw.rect(surface, theme.BG, (0, 0, w, h))
             for x in range(0, w, 32):
                 pygame.draw.line(surface, theme.GRID, (x, 0), (x, h), 1)
@@ -157,8 +133,7 @@ class Draw:
     
     @staticmethod
     def message(surface, x, y, text, is_user, theme, font, max_w=500):
-        """Message avec bulle arrondie — Harmonie à DROITE, utilisateur à GAUCHE"""
-        # Wrapper
+        """Message avec bulle — Harmonie a DROITE, utilisateur a GAUCHE"""
         words = text.split(' ')
         lines, current = [], []
         for word in words:
@@ -174,43 +149,30 @@ class Draw:
         if current:
             lines.append(' '.join(current))
         
-        # Taille bulle
         lh = font.get_height() + 2
         pad = 12
         bw = min(max_w, max(font.size(l)[0] for l in lines) + 2*pad + 40)
         bh = len(lines) * lh + 2 * pad
         
-        # Position INVERSÉE : Harmonie à DROITE, utilisateur à GAUCHE
         av_size = 32
         if is_user:
-            # Utilisateur : à GAUCHE
             bx = x
             ax = x - av_size - 10
         else:
-            # Harmonie : à DROITE
             bx = x - bw
             ax = x - av_size - 10
         
         # Avatar
         ac = (ax + av_size//2, y + av_size//2)
-        if is_user:
-            # Utilisateur : couronne emoji (sera remplacé par image)
-            ac_color = theme.AVATAR_U
-        else:
-            # Harmonie : lama emoji (sera remplacé par image)
-            ac_color = theme.AVATAR_H
+        ac_color = theme.AVATAR_U if is_user else theme.AVATAR_H
         pygame.draw.circle(surface, ac_color, ac, av_size//2)
         
-        # Lettre dans l'avatar (fallback)
+        # Lettre dans avatar (fallback simple)
         id_font = Fonts.get(14, bold=True)
-        if is_user:
-            id_char = "👑"  # Couronne pour l'utilisateur
-        else:
-            id_char = "🦙"  # Lama pour Harmonie
+        id_char = "U" if is_user else "H"
         id_surf = id_font.render(id_char, True, (255,255,255))
         surface.blit(id_surf, id_surf.get_rect(center=ac))
         
-        # Point en ligne (thème A seulement, pour Harmonie)
         if not is_user and theme.name == "A":
             pygame.draw.circle(surface, theme.ONLINE, (ac[0]+10, ac[1]+10), 4)
         
@@ -219,28 +181,24 @@ class Draw:
         if theme.name == "A":
             bs = pygame.Surface((bw, bh), pygame.SRCALPHA)
             if is_user:
-                # Bulle utilisateur : dorée
                 pygame.draw.rect(bs, (80, 70, 40, 200), bs.get_rect(), border_radius=theme.RADIUS_BUBBLE)
-                tc = (255, 215, 100)  # Texte doré
+                tc = (255, 215, 100)
             else:
-                # Bulle Harmonie : grise
                 pygame.draw.rect(bs, (50, 50, 65, 200), bs.get_rect(), border_radius=theme.RADIUS_BUBBLE)
                 tc = theme.TEXT
             surface.blit(bs, (bx, y))
         else:
-            # Ombre
             sh = pygame.Surface((bw, bh), pygame.SRCALPHA)
             pygame.draw.rect(sh, (0,0,0,30), sh.get_rect(), border_radius=theme.RADIUS_BUBBLE)
             surface.blit(sh, (bx+2, y+2))
             if is_user:
-                pygame.draw.rect(surface, (255, 250, 230), bubble_rect, border_radius=theme.RADIUS_BUBBLE)  # Fond doré clair
-                tc = (180, 140, 50)  # Texte doré foncé
+                pygame.draw.rect(surface, (255, 250, 230), bubble_rect, border_radius=theme.RADIUS_BUBBLE)
+                tc = (180, 140, 50)
             else:
                 pygame.draw.rect(surface, (255,255,255), bubble_rect, border_radius=theme.RADIUS_BUBBLE)
                 tc = theme.TEXT
             pygame.draw.rect(surface, theme.BORDER, bubble_rect, 1, border_radius=theme.RADIUS_BUBBLE)
         
-        # Texte
         ty = y + pad
         for line in lines:
             ls = font.render(line, True, tc)
@@ -269,17 +227,29 @@ class Draw:
             surface.blit(ps, (rect.x + 12, rect.centery - 8))
     
     @staticmethod
-    def button(surface, rect, text, theme, primary=False, font=None):
-        """Bouton"""
-        if font is None:
-            font = Fonts.get(13, bold=primary)
+    def button(surface, rect, text, theme, primary=False, icon=None):
+        """
+        Bouton avec style reference (micro).
+        primary=True : fond accent coloré
+        primary=False : fond transparent avec bordure
+        """
+        font = Fonts.get(14, bold=primary)
+        
         if primary:
+            # Bouton principal : fond accent + ombre
             pygame.draw.rect(surface, theme.ACCENT, rect, border_radius=theme.RADIUS)
             ts = font.render(text, True, (255,255,255))
         else:
-            pygame.draw.rect(surface, theme.PANEL if theme.name=="B" else (40,40,55), rect, border_radius=theme.RADIUS)
+            # Bouton secondaire : fond léger + bordure
+            if theme.name == "A":
+                s = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
+                pygame.draw.rect(s, (255,255,255,15), s.get_rect(), border_radius=theme.RADIUS)
+                surface.blit(s, (rect.x, rect.y))
+            else:
+                pygame.draw.rect(surface, (241,245,249), rect, border_radius=theme.RADIUS)
             pygame.draw.rect(surface, theme.BORDER, rect, 1, border_radius=theme.RADIUS)
             ts = font.render(text, True, theme.TEXT)
+        
         surface.blit(ts, ts.get_rect(center=rect.center))
     
     @staticmethod
@@ -295,3 +265,20 @@ class Draw:
             f = Fonts.get(11, bold=True)
             ts = f.render(label, True, theme.TEXT)
             surface.blit(ts, ts.get_rect(center=rect.center))
+    
+    @staticmethod
+    def scrollbar(surface, rect, theme, scroll_pos, total_height, visible_height):
+        """Scrollbar verticale cliquable"""
+        # Track
+        pygame.draw.rect(surface, theme.BORDER, rect, border_radius=3)
+        
+        # Thumb (curseur)
+        if total_height > visible_height:
+            thumb_height = max(20, int(rect.height * visible_height / total_height))
+            max_scroll = total_height - visible_height
+            if max_scroll > 0:
+                thumb_y = rect.y + int((rect.height - thumb_height) * scroll_pos / max_scroll)
+            else:
+                thumb_y = rect.y
+            thumb_rect = pygame.Rect(rect.x, thumb_y, rect.width, thumb_height)
+            pygame.draw.rect(surface, theme.ACCENT, thumb_rect, border_radius=3)

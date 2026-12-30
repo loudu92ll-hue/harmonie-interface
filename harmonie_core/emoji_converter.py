@@ -55,8 +55,8 @@ def find_emoji_font():
     return None
 
 
-def emoji_to_image(emoji: str, size: int = 32) -> Image.Image:
-    """Convertit un emoji en image PIL"""
+def emoji_to_image(emoji: str, size: int = 64) -> Image.Image:
+    """Convertit un emoji en image PIL — taille par défaut 64px pour netteté"""
     font_path = find_emoji_font()
     
     if font_path is None:
@@ -64,7 +64,6 @@ def emoji_to_image(emoji: str, size: int = 32) -> Image.Image:
         img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
         draw.ellipse([2, 2, size-2, size-2], fill=(100, 150, 255, 255))
-        # Lettre première du nom
         return img
     
     try:
@@ -75,15 +74,14 @@ def emoji_to_image(emoji: str, size: int = 32) -> Image.Image:
         return img
     except Exception as e:
         print(f"Erreur conversion emoji {emoji}: {e}")
-        # Fallback
         img = Image.new('RGBA', (size, size), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
         draw.ellipse([2, 2, size-2, size-2], fill=(100, 150, 255, 255))
         return img
 
 
-def get_emoji_image(emoji: str, size: int = 32) -> Image.Image:
-    """Récupère ou génère l'image d'un emoji (avec cache)"""
+def get_emoji_image(emoji: str, size: int = 64) -> Image.Image:
+    """Récupère ou génère l'image d'un emoji (avec cache) — 64px par défaut"""
     emoji_name = EMOJI_MAP.get(emoji, "unknown")
     cache_file = EMOJI_DIR / f"{emoji_name}_{size}.png"
     
@@ -95,8 +93,8 @@ def get_emoji_image(emoji: str, size: int = 32) -> Image.Image:
     return img
 
 
-def load_all_emojis(size: int = 32) -> dict:
-    """Charge tous les emojis convertis"""
+def load_all_emojis(size: int = 64) -> dict:
+    """Charge tous les emojis convertis — 64px par défaut"""
     result = {}
     for emoji, name in EMOJI_MAP.items():
         img = get_emoji_image(emoji, size)
