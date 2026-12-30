@@ -10,11 +10,11 @@ FRAMEWORKS = {
     "math": " Maths : résultat → formule → vérification. Notations : f(x), lim, ∑, ∂f/∂x, P(A|B)=P(A∩B)/P(B).",
     "logic": " Logique : prémisses → conclusion ; vérifie la validité.",
     "tech": " Technique : définition précise et concise ; utilise les termes exacts.",
-    "science": " Science : mécanisme ou définition exact, court et vérifiable.",
-    "philo": " Philosophie : définition → argument → limite ; réponds directement sans prétendre avoir conscience.",
+    "science": " Science : mécanisme ou définition exact, court et vérifiable ; si incertain, dis je ne sais pas.",
+    "philo": " Philosophie : définition → argument → limite ; réponds avec nuance et sans inventer.",
     "ethics": " Éthique : principe → conséquence → décision.",
     "env": " Environnement : utilise uniquement le contexte réel ; si absent, dis je ne sais pas.",
-    "creative": " Crée brièvement et complètement ; pour une blague, inclus la chute.",
+    "creative": " Crée brièvement et complètement ; blague : question + réponse amusante, sans violence ; poème : court et cohérent.",
     "general": "",
 }
 
@@ -56,7 +56,7 @@ TOKEN_BUDGETS = {
     "creative": 192,
 }
 
-COMPLEX_FRAMEWORKS = {"tech", "science", "philo", "ethics", "creative"}
+COMPLEX_FRAMEWORKS = {"tech", "science", "philo", "ethics"}
 
 
 class ReasoningEngine:

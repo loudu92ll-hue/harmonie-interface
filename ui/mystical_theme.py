@@ -298,30 +298,57 @@ class Draw:
         return recolored
     
     @staticmethod
+    def _crop_text(surface, max_width):
+        if max_width <= 0 or surface.get_width() <= max_width:
+            return surface
+        return surface.subsurface((surface.get_width() - max_width, 0, max_width, surface.get_height()))
+
+    @staticmethod
     def input_box(surface, rect, theme, text="", placeholder="Écrivez votre message...", active=False):
-        """Zone de saisie — encastrée avec ombre interne (theme B)"""
+        """Zone de saisie avec texte centré et clipping horizontal."""
         if theme.name == "A":
             s = pygame.Surface((rect.width, rect.height), pygame.SRCALPHA)
             pygame.draw.rect(s, (40, 44, 58, 200), s.get_rect(), border_radius=theme.RADIUS)
             surface.blit(s, (rect.x, rect.y))
             pygame.draw.rect(surface, theme.BORDER_SOLID, rect, 1, border_radius=theme.RADIUS)
+            if active:
+                pygame.draw.rect(surface, theme.ACCENT, rect, 1, border_radius=theme.RADIUS)
         else:
-            # Champ encastré : fond plus sombre + ombre interne
             pygame.draw.rect(surface, (18, 18, 22), rect, border_radius=theme.RADIUS)
-            # Ombre interne douce en haut
             pygame.draw.line(surface, (10, 10, 12), (rect.x+4, rect.y+2), (rect.right-4, rect.y+2), 2)
             pygame.draw.rect(surface, theme.BORDER, rect, 1, border_radius=theme.RADIUS)
             if active:
-                # Lueur cyan sur bordure active
                 pygame.draw.rect(surface, theme.ACCENT, rect, 1, border_radius=theme.RADIUS)
         
         font = Fonts.get(14)
-        if text:
-            ts = font.render(text, True, theme.TEXT)
-            surface.blit(ts, (rect.x + 12, rect.centery - 8))
+        value = text if text else placeholder
+        color = theme.TEXT if text else theme.TEXT_DIM
+        ts = font.render(value, True, color)
+        ts = Draw._crop_text(ts, rect.width - 24)
+        surface.blit(ts, (rect.x + 12, rect.centery - ts.get_height() // 2))
+
+    @staticmethod
+    def mic_button(surface, rect, theme, active=False, icon_surfaces=None):
+        """Bouton micro circulaire harmonisé avec les autres contrôles."""
+        center = rect.center
+        radius = rect.width // 2
+        if active:
+            pygame.draw.circle(surface, theme.ENERGY, center, radius)
+            pygame.draw.circle(surface, theme.TEXT, center, radius, 2)
         else:
-            ps = font.render(placeholder, True, theme.TEXT_DIM)
-            surface.blit(ps, (rect.x + 12, rect.centery - 8))
+            fill = (40, 44, 58) if theme.name == "A" else theme.PANEL_RAISED
+            border = theme.BORDER_SOLID if theme.name == "A" else theme.BORDER
+            pygame.draw.circle(surface, fill, center, radius)
+            pygame.draw.circle(surface, border, center, radius, 1)
+
+        if icon_surfaces and "mic" in icon_surfaces:
+            icon = icon_surfaces["mic"]
+            target_size = max(16, rect.width - 14)
+            if icon.get_width() != target_size:
+                icon = pygame.transform.smoothscale(icon, (target_size, target_size))
+            color = (255, 255, 255) if active else theme.TEXT_DIM
+            icon = Draw._recolor_surface(icon, color)
+            surface.blit(icon, icon.get_rect(center=center))
     
     @staticmethod
     def button(surface, rect, text, theme, primary=False, icon_name=None, icon_surfaces=None):

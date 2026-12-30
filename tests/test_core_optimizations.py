@@ -129,6 +129,9 @@ class ReliabilityScoringTests(unittest.TestCase):
     def test_error_is_incorrect(self):
         self.assertFalse(evaluate_response({}, "", status="error"))
 
+    def test_manual_error_remains_pending(self):
+        self.assertIsNone(evaluate_response({"manual": True}, "", status="error"))
+
 
 class EnvironmentContextTests(unittest.TestCase):
     def test_environment_context_is_injected(self):
@@ -162,10 +165,12 @@ class ModelRoutingTests(unittest.TestCase):
         for question in [
             "Explique ce qu'est une API REST.",
             "Qu'est-ce que la liberté ?",
-            "Raconte-moi une blague.",
         ]:
             with self.subTest(question=question):
                 self.assertTrue(self.engine.requires_complex_model(question))
+
+    def test_creative_uses_fast_model(self):
+        self.assertFalse(self.engine.requires_complex_model("Raconte-moi une blague."))
 
     def test_general_question_stays_on_fast_model(self):
         self.assertFalse(self.engine.requires_complex_model("Quelle est la capitale du Japon ?"))
@@ -202,6 +207,22 @@ class ComplexModelFallbackTests(unittest.TestCase):
             result = ollama_client.generate_complex("test")
             self.assertEqual(fake_generate.call_count, 2)
             self.assertTrue(result["fallback_to_default"])
+
+
+    def test_timeout_does_not_trigger_fallback(self):
+        with patch.object(
+            ollama_client,
+            "healthcheck",
+            return_value={"status": "ok", "model_list": [ollama_client.COMPLEX_MODEL]},
+        ), patch.object(
+            ollama_client,
+            "generate",
+            return_value={"status": "error", "error": "Timeout"},
+        ) as fake_generate:
+            result = ollama_client.generate_complex("test")
+            self.assertEqual(result["error"], "Timeout")
+            fake_generate.assert_called_once()
+            self.assertNotIn("fallback_to_default", result)
 
 
 class FakeResponse:

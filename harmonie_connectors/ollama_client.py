@@ -202,7 +202,7 @@ def generate_complex(
         return fallback
 
     result = generate(prompt, model=COMPLEX_MODEL, system=system, max_tokens=max_tokens)
-    if result.get("status") == "error":
+    if result.get("status") == "error" and result.get("error") != "Timeout":
         fallback = generate(prompt, model=DEFAULT_MODEL, system=system, max_tokens=max_tokens)
         fallback["fallback_to_default"] = True
         return fallback

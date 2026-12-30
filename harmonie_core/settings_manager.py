@@ -11,10 +11,9 @@ SETTINGS_FILE = DATA_DIR / "settings.json"
 # Paramètres par défaut
 DEFAULT_SETTINGS = {
     "voice_profile": "chaleureuse",
-    "gem_theme": "amethyst",
-    "nebula_theme": "violet",
-    "window_width": 1200,
-    "window_height": 800,
+    "theme": "A",
+    "window_width": 1000,
+    "window_height": 700,
     "tts_enabled": True,
     "stt_enabled": True,
 }

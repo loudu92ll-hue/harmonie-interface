@@ -14,6 +14,7 @@ import os
 import platform
 from ui.mystical_theme import Fonts, Draw, ThemeA, ThemeB
 from ui.icons import load_all_icons
+from ui.layout import input_layout
 from harmonie_connectors.ollama_client import healthcheck, close as close_ollama
 from harmonie_core.voice_modulator import HarmonieVoice
 from harmonie_core.conversation_manager import ConversationManager
@@ -140,7 +141,8 @@ class HarmonieApp:
         self.theme = Draw.get_theme(self.theme_name)
         
         # Taille + centrage
-        w, h = 1000, 700
+        w = max(MIN_W, int(self.settings.get("window_width", 1000)))
+        h = max(MIN_H, int(self.settings.get("window_height", 700)))
         info = pygame.display.Info()
         x = (info.current_w - w) // 2
         y = (info.current_h - h) // 2
@@ -205,16 +207,14 @@ class HarmonieApp:
         self.chat = pygame.Rect(cx, chat_top, w - cx - 15, chat_bottom - chat_top)
         self.scrollbar_rect = pygame.Rect(self.chat.right - 8, self.chat.y + 5, 6, self.chat.height - 10)
         
-        iy = h - 75
-        input_x = 15
-        input_width = w - 30 - 200
-        self.input_rect = pygame.Rect(input_x, iy, input_width, 50)
-        self.mic_rect = pygame.Rect(w - 190, iy + 7, 40, 40)
-        self.enter_rect = pygame.Rect(w - 145, iy + 7, 80, 35)
-        self.send_btn = Btn(pygame.Rect(w - 55, iy + 7, 45, 35), "Valider", self.send_message, primary=True)
+        rects = input_layout(w, h)
+        self.input_rect = pygame.Rect(*rects["input"])
+        self.mic_rect = pygame.Rect(*rects["mic"])
+        self.enter_rect = pygame.Rect(*rects["enter"])
+        self.send_btn = Btn(pygame.Rect(*rects["send"]), "Valider", self.send_message, primary=True)
         
         self.theme_btn = pygame.Rect(w - 100, 25, 80, 30)
-        self.status = pygame.Rect(15, h - 30, w - 30, 20)
+        self.status = pygame.Rect(*rects["status"])
     
     def set_side(self, name):
         self.active_side = name
@@ -392,34 +392,21 @@ class HarmonieApp:
         
         if self.input_active and int(time.time() * 2) % 2 == 0:
             f = Fonts.get(14)
-            if self.input_text:
-                tw = f.size(self.input_text)[0]
-                cx = self.input_rect.x + 12 + tw
-            else:
-                cx = self.input_rect.x + 12
-            pygame.draw.line(self.screen, theme.ACCENT, (cx, self.input_rect.y+8), (cx, self.input_rect.bottom-8), 2)
-        
-        # Micro avec icône PNG
-        mic_color = theme.ENERGY if self.mic_active else theme.TEXT_DIM
-        pygame.draw.circle(self.screen, mic_color, self.mic_rect.center, self.mic_rect.width//2)
-        pygame.draw.circle(self.screen, theme.BORDER, self.mic_rect.center, self.mic_rect.width//2, 2)
-        
-        if "mic" in self.icon_surfaces:
-            mic_surf = self.icon_surfaces["mic"]
-            target_size = self.mic_rect.width - 12
-            if mic_surf.get_width() != target_size:
-                mic_surf = pygame.transform.smoothscale(mic_surf, (target_size, target_size))
-            if self.mic_active:
-                mic_surf = self._recolor_surface(mic_surf, (255, 255, 255))
-            self.screen.blit(mic_surf, mic_surf.get_rect(center=self.mic_rect.center))
+            max_text_width = self.input_rect.width - 24
+            tw = min(f.size(self.input_text)[0], max_text_width) if self.input_text else 0
+            cx = min(self.input_rect.x + 12 + tw, self.input_rect.right - 12)
+            pygame.draw.line(self.screen, theme.ACCENT, (cx, self.input_rect.y+10), (cx, self.input_rect.bottom-10), 2)
+
+        Draw.mic_button(
+            self.screen,
+            self.mic_rect,
+            theme,
+            active=self.mic_active,
+            icon_surfaces=self.icon_surfaces,
+        )
         
         Draw.button(self.screen, self.enter_rect, "Entrée / Sortie", theme, primary=False)
         self.send_btn.draw(self.screen, theme, self.icon_surfaces)
-    
-    def _recolor_surface(self, surf, color):
-        recolored = surf.copy()
-        recolored.fill(color, special_flags=pygame.BLEND_RGBA_MULT)
-        return recolored
     
     def draw_status(self):
         theme = self.theme
