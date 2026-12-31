@@ -175,7 +175,7 @@ def run_suite(live=False):
         "passed": passed,
         "failed": sum(result["status"] == "failed" for result in results),
         "skipped": sum(result["status"] == "skipped" for result in results),
-        "success_rate": round(100 * passed / len(evaluated), 1) if evaluated else 0.0,
+        "success_rate": round(100 * passed / len(evaluated), 1) if evaluated else None,
         "elapsed_s": round(time.time() - started, 3),
         "results": results,
     }
@@ -185,11 +185,12 @@ def write_reports(report):
     json_path = ROOT / "media_report.json"
     text_path = ROOT / "media_report.txt"
     json_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    success_label = f"{report['success_rate']}%" if report["success_rate"] is not None else "non évaluée"
     lines = [
         "RAPPORT DES SCÉNARIOS MULTIMÉDIAS HARMONIE",
         f"Backend: {report['mode']} | Ollama: {report['health'].get('status', 'inconnu')}",
         f"Total: {report['total']} | Réussis: {report['passed']} | Échecs: {report['failed']} | "
-        f"Ignorés: {report['skipped']} | Réussite évaluée: {report['success_rate']}%",
+        f"Ignorés: {report['skipped']} | Réussite évaluée: {success_label}",
         f"Temps total: {report['elapsed_s']}s",
         "",
     ]

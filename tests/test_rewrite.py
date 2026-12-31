@@ -59,6 +59,20 @@ class RewriteTests(unittest.TestCase):
         self.assertEqual(bad_status, "failed")
         self.assertEqual(good_status, "manual")
 
+    def test_creation_allows_harmonie_but_rewrite_rejects_explanation(self):
+        creation = next(case for case in rewrite_suite.CASES if case["id"] == "T01")
+        rewrite = next(case for case in rewrite_suite.CASES if case["id"] == "T02")
+        creation_status, _ = rewrite_suite.evaluate_case(
+            creation,
+            {"status": "ok", "response": "Bonjour ! Je suis Harmonie, la voix de la paix."},
+        )
+        rewrite_status, _ = rewrite_suite.evaluate_case(
+            rewrite,
+            {"status": "ok", "response": "Je ne peux pas réécrire. Voici la correction : Bonjour, comment allez-vous ?"},
+        )
+        self.assertEqual(creation_status, "manual")
+        self.assertEqual(rewrite_status, "failed")
+
     def test_rewrite_prompt_includes_previous_vocabulary(self):
         prompt = ReasoningEngine().get_enhanced_prompt(
             "Reformule avec un vocabulaire plus riche : je suis content.",

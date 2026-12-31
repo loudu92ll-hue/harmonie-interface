@@ -35,7 +35,6 @@ CASES = [
         "question": "Crée une phrase de bienvenue originale en français.",
         "source": "",
         "mock": "Bienvenue chez Harmonie, ton assistant local.",
-        "forbidden": ["je suis harmonie"],
     },
     {
         "id": "T02",
@@ -44,7 +43,7 @@ CASES = [
         "source": "bonjour comment allez vous",
         "mock": "Bonjour ! Comment allez-vous ?",
         "required": ["bonjour", "comment"],
-        "forbidden": ["je suis harmonie"],
+        "forbidden": ["je suis harmonie", "je ne peux pas", "voici la correction", "réécris cette phrase"],
     },
     {
         "id": "T03",
@@ -53,7 +52,7 @@ CASES = [
         "source": "je suis content de te voir",
         "previous_response": "Je suis content.",
         "mock": "Je suis ravi de te voir.",
-        "forbidden": ["je suis harmonie"],
+        "forbidden": ["je suis harmonie", "je ne peux pas", "voici la correction"],
     },
     {
         "id": "C01",
@@ -166,7 +165,7 @@ def evaluate_case(case, result):
                 return "failed", [f"élément source absent={term}"]
         for term in case.get("forbidden", []):
             if normalize_text(term) in normalized:
-                return "failed", [f"introduction parasite détectée={term}"]
+                return "failed", [f"formulation parasite détectée={term}"]
         return "manual", []
     code = result.get("code") or result.get("response", "")
     validation = validate_python_code(code)

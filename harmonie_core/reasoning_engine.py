@@ -60,7 +60,7 @@ COMPLEX_FRAMEWORKS = {"tech", "science", "philo", "ethics"}
 COMPLEX_QUESTION_MIN_LENGTH = 80
 SHORT_COMPLEX_TOKEN_BUDGET = 128
 REWRITE_KEYWORDS = ["réécris", "réécrire", "réécriture", "reformule", "reformulation", "corrige", "améliore"]
-REWRITE_INSTRUCTION = " Réécris uniquement le texte demandé, sans introduction, sans te présenter, sans dialogue et sans répéter la consigne. Conserve tous les éléments du texte source, corrige la grammaire et enrichis le vocabulaire sans changer le sens."
+REWRITE_INSTRUCTION = " Réécris uniquement le texte demandé, sans introduction, sans te présenter, sans dialogue, sans répétition de la consigne et sans explication ou justification. Conserve tous les éléments du texte source, corrige la grammaire et enrichis le vocabulaire sans changer le sens."
 
 
 class ReasoningEngine:

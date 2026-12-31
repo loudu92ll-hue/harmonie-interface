@@ -132,6 +132,26 @@ class ExtendedTests(unittest.TestCase):
             self.assertEqual(attachment["type"], "image")
             self.assertTrue(Path(attachment["path"]).is_file())
 
+    def test_web_image_search_retries_without_bitmap_filter(self):
+        empty = {"query": {"pages": {}}}
+        api_data = {
+            "query": {
+                "pages": {
+                    "1": {
+                        "index": 1,
+                        "title": "Tour Eiffel",
+                        "imageinfo": [{"thumburl": "https://example.com/tour.jpg"}],
+                    }
+                }
+            }
+        }
+        with tempfile.TemporaryDirectory() as directory, patch(
+            "harmonie_connectors.web_image_search.httpx.get",
+            side_effect=[FakeResponse(empty), FakeResponse(api_data), FakeResponse(content=b"image")],
+        ):
+            attachment = WebImageSearch(output_dir=Path(directory)).search("tour Eiffel")
+            self.assertEqual(attachment["title"], "Tour Eiffel")
+
     def test_comfyui_rejects_non_loopback_address(self):
         with self.assertRaises(ValueError):
             ComfyUIClient(base_url="http://192.168.1.10:8188")
