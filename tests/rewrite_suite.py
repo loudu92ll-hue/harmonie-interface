@@ -35,6 +35,7 @@ CASES = [
         "question": "Crée une phrase de bienvenue originale en français.",
         "source": "",
         "mock": "Bienvenue chez Harmonie, ton assistant local.",
+        "forbidden": ["je suis harmonie"],
     },
     {
         "id": "T02",
@@ -42,6 +43,8 @@ CASES = [
         "question": "Réécris cette phrase en corrigeant la grammaire : bonjour comment allez vous ?",
         "source": "bonjour comment allez vous",
         "mock": "Bonjour ! Comment allez-vous ?",
+        "required": ["bonjour", "comment"],
+        "forbidden": ["je suis harmonie"],
     },
     {
         "id": "T03",
@@ -50,6 +53,7 @@ CASES = [
         "source": "je suis content de te voir",
         "previous_response": "Je suis content.",
         "mock": "Je suis ravi de te voir.",
+        "forbidden": ["je suis harmonie"],
     },
     {
         "id": "C01",
@@ -127,7 +131,9 @@ def run_mock_case(case):
     }
     with replace_attribute(orchestrator_module, "generate", fake_generate), replace_attribute(
         orchestrator_module, "generate_complex", fake_generate
-    ), replace_attribute(code_generator, "generate_complex", fake_generate):
+    ), replace_attribute(code_generator, "generate_complex", fake_generate), replace_attribute(
+        code_generator, "generate", fake_generate
+    ):
         return Orchestrator().answer(case["question"], context=context, ollama_available=True)
 
 
@@ -154,6 +160,13 @@ def evaluate_case(case, result):
             return "failed", ["réponse texte vide"]
         if case["source"] and normalize_text(response) == normalize_text(case["source"]):
             return "failed", ["le texte n’a pas été réécrit"]
+        normalized = normalize_text(response)
+        for term in case.get("required", []):
+            if normalize_text(term) not in normalized:
+                return "failed", [f"élément source absent={term}"]
+        for term in case.get("forbidden", []):
+            if normalize_text(term) in normalized:
+                return "failed", [f"introduction parasite détectée={term}"]
         return "manual", []
     code = result.get("code") or result.get("response", "")
     validation = validate_python_code(code)

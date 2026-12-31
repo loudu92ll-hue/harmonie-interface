@@ -2,12 +2,14 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
 import rewrite_suite
+from harmonie_core import code_generator
 from harmonie_core.code_generator import is_code_request, is_code_rewrite_request
 from harmonie_core.reasoning_engine import ReasoningEngine
 
@@ -24,13 +26,47 @@ class RewriteTests(unittest.TestCase):
         self.assertTrue(rewrite_suite.check_code_behavior(correct, "additionner", [5, 10], 15))
         self.assertFalse(rewrite_suite.check_code_behavior(incorrect, "additionner", [5, 10], 15))
 
+    def test_code_rewrite_uses_fast_model(self):
+        response = {
+            "status": "ok",
+            "response": "def additionner(a, b):\n    return a + b",
+            "model": "llama3.2:1b",
+        }
+        with patch.object(code_generator, "generate", return_value=response) as fast, patch.object(
+            code_generator, "generate_complex"
+        ) as complex_model:
+            result = code_generator.generate_code(
+                "Réécris ce code Python : def additionner(a, b):\n    return a - b"
+            )
+        self.assertEqual(result["status"], "ok")
+        fast.assert_called_once()
+        complex_model.assert_not_called()
+        self.assertEqual(
+            fast.call_args.kwargs["max_tokens"],
+            code_generator.CODE_REWRITE_MAX_TOKENS,
+        )
+
+    def test_text_suite_rejects_parasite_intro_and_missing_source(self):
+        case = next(case for case in rewrite_suite.CASES if case["id"] == "T02")
+        bad_status, _ = rewrite_suite.evaluate_case(
+            case,
+            {"status": "ok", "response": "Je suis Harmonie. Comment allez-vous ?"},
+        )
+        good_status, _ = rewrite_suite.evaluate_case(
+            case,
+            {"status": "ok", "response": "Bonjour ! Comment allez-vous ?"},
+        )
+        self.assertEqual(bad_status, "failed")
+        self.assertEqual(good_status, "manual")
+
     def test_rewrite_prompt_includes_previous_vocabulary(self):
         prompt = ReasoningEngine().get_enhanced_prompt(
             "Reformule avec un vocabulaire plus riche : je suis content.",
             previous_response="Je suis content.",
         )
         self.assertIn("Réponse précédente", prompt)
-        self.assertIn("enrichissant le vocabulaire", prompt)
+        self.assertIn("enrichis le vocabulaire", prompt)
+        self.assertIn("sans introduction", prompt)
 
 
 if __name__ == "__main__":

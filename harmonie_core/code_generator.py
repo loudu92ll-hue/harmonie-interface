@@ -3,7 +3,7 @@ Harmonie - Générateur de code
 Utilise Ollama pour générer du code Python à la demande
 """
 import re
-from harmonie_connectors.ollama_client import generate_complex
+from harmonie_connectors.ollama_client import generate, generate_complex
 from harmonie_core.code_guard import validate_python_code
 
 # === DÉTECTION DE DEMANDE DE CODE ===
@@ -54,6 +54,7 @@ def extract_code_spec(text: str) -> str:
 # === PROMPTS DE GÉNÉRATION DE CODE ===
 
 CODE_SYSTEM_PROMPT = "Tu es un expert Python. Fournis uniquement le code demandé, sans exemple, commentaire ou explication."
+CODE_REWRITE_MAX_TOKENS = 256
 
 
 def generate_code(spec: str) -> dict:
@@ -61,15 +62,19 @@ def generate_code(spec: str) -> dict:
     Génère du code Python à partir d'une specification.
     Retourne un dict avec le code et des métadonnées.
     """
+    rewrite = is_code_rewrite_request(spec)
     action = (
         "Réécris et corrige le code Python fourni en conservant le comportement attendu"
-        if is_code_rewrite_request(spec)
+        if rewrite
         else "Génère du code Python pour"
     )
     prompt = f"{action} : {spec}\n\nCode Python :"
 
     try:
-        result = generate_complex(prompt, system=CODE_SYSTEM_PROMPT, max_tokens=512)
+        if rewrite:
+            result = generate(prompt, system=CODE_SYSTEM_PROMPT, max_tokens=CODE_REWRITE_MAX_TOKENS)
+        else:
+            result = generate_complex(prompt, system=CODE_SYSTEM_PROMPT, max_tokens=512)
         if result["status"] == "ok":
             code = result["response"]
             code_block = extract_code_block(code)

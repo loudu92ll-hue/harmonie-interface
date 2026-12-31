@@ -14,7 +14,7 @@ FRAMEWORKS = {
     "philo": " Philosophie : définition → argument → limite ; réponds avec nuance et sans inventer.",
     "ethics": " Éthique : principe → conséquence → décision.",
     "env": " Environnement : utilise uniquement le contexte réel ; si absent, dis je ne sais pas.",
-    "creative": " Crée brièvement et complètement ; blague : question + réponse amusante, sans violence ; poème : court et cohérent.",
+    "creative": " Crée brièvement et complètement, produis uniquement le contenu demandé sans introduction ni dialogue ; blague : question + réponse amusante, sans violence ; poème : court et cohérent.",
     "general": "",
 }
 
@@ -60,7 +60,7 @@ COMPLEX_FRAMEWORKS = {"tech", "science", "philo", "ethics"}
 COMPLEX_QUESTION_MIN_LENGTH = 80
 SHORT_COMPLEX_TOKEN_BUDGET = 128
 REWRITE_KEYWORDS = ["réécris", "réécrire", "réécriture", "reformule", "reformulation", "corrige", "améliore"]
-REWRITE_INSTRUCTION = " Réécris le texte en français en corrigeant la grammaire et en enrichissant le vocabulaire sans changer le sens."
+REWRITE_INSTRUCTION = " Réécris uniquement le texte demandé, sans introduction, sans te présenter, sans dialogue et sans répéter la consigne. Conserve tous les éléments du texte source, corrige la grammaire et enrichis le vocabulaire sans changer le sens."
 
 
 class ReasoningEngine:
