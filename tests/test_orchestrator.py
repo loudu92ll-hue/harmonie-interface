@@ -115,6 +115,34 @@ class OrchestratorTests(unittest.TestCase):
             self.orchestrator.reasoning.rewrite_system_prompt,
         )
 
+    def test_invalid_grammar_rewrite_uses_local_fallback(self):
+        with patch.object(
+            orchestrator_module,
+            "generate",
+            return_value={"status": "ok", "response": "Je suis heureux d’assister à votre meeting.", "model": "llama3.2:1b"},
+        ) as fast:
+            result = self.orchestrator.answer(
+                "Réécris cette phrase en corrigeant la grammaire : bonjour comment allez vous ?",
+                self.context,
+            )
+        self.assertEqual(result["solver"], "rewrite_local")
+        self.assertIn("Bonjour", result["response"])
+        self.assertIn("allez-vous", result["response"])
+        fast.assert_called_once()
+
+    def test_unchanged_vocabulary_rewrite_uses_local_synonym(self):
+        with patch.object(
+            orchestrator_module,
+            "generate",
+            return_value={"status": "ok", "response": "Je suis content de te voir.", "model": "llama3.2:1b"},
+        ):
+            result = self.orchestrator.answer(
+                "Reformule avec un vocabulaire plus riche : je suis content de te voir.",
+                self.context,
+            )
+        self.assertEqual(result["solver"], "rewrite_local")
+        self.assertIn("ravi", result["response"])
+
     def test_unavailable_ollama_is_skipped(self):
         result = self.orchestrator.answer(
             "Quelle heure est-il ?",

@@ -15,6 +15,7 @@ from harmonie_core.environment_engine import EnvironmentEngine
 from harmonie_core.translation_engine import TranslationEngine
 from harmonie_core.knowledge_engine import KnowledgeEngine
 from harmonie_core.reasoning_engine import ReasoningEngine
+from harmonie_core.rewrite_engine import extract_source, local_rewrite, response_is_valid
 from harmonie_core.blackboard import Blackboard
 from harmonie_core.media import MediaEngine
 from harmonie_core.structured_output import validate_response_payload
@@ -121,6 +122,15 @@ class Orchestrator:
             return
 
         prompt, generate_func = route[1]
+        if self.reasoning.is_rewrite_request(question):
+            result = self._finalize(
+                self._execute_route(route, question, ollama_available, board),
+                question,
+                board,
+            )
+            yield {"type": "status", "text": result.get("response", "")}
+            yield {"type": "done", "result": result}
+            return
         complex_requested = generate_func is generate_complex
         model = COMPLEX_MODEL if complex_requested else DEFAULT_MODEL
         max_tokens = self.reasoning.get_token_budget(question)
@@ -189,6 +199,35 @@ class Orchestrator:
                 return
             yield event
 
+    def _validate_rewrite(self, question: str, prompt: str, result: Dict[str, Any]) -> Dict[str, Any]:
+        if not self.reasoning.is_rewrite_request(question) or result.get("status") != "ok":
+            return result
+        if not extract_source(question):
+            return result
+        if response_is_valid(question, result.get("response", "")):
+            return result
+        fallback = local_rewrite(question)
+        if fallback and response_is_valid(question, fallback):
+            fallback_result = dict(result)
+            fallback_result["response"] = fallback
+            fallback_result["rewrite_fallback"] = True
+            return fallback_result
+        retry = generate(
+            prompt,
+            model=DEFAULT_MODEL,
+            system=self.reasoning.rewrite_system_prompt,
+            max_tokens=self.reasoning.get_token_budget(question),
+        )
+        if retry.get("status") == "ok" and response_is_valid(question, retry.get("response", "")):
+            retry["retry_to_default"] = True
+            return retry
+        return {
+            "status": "error",
+            "error": retry.get("error") or "La réécriture a produit une réponse invalide.",
+            "response": retry.get("error") or "La réécriture a produit une réponse invalide.",
+            "raw_result": result,
+        }
+
     def _execute_route(self, route, question: str, ollama_available: bool, board: Blackboard):
         kind, payload = route
         if kind == "local":
@@ -222,11 +261,12 @@ class Orchestrator:
             system=self._model_system_prompt(question),
             max_tokens=self.reasoning.get_token_budget(question),
         )
-        board.record("ollama")
+        result = self._validate_rewrite(question, prompt, result)
+        board.record("rewrite_local" if result.get("rewrite_fallback") else "ollama")
         return {
             "status": result["status"],
             "response": result.get("response", result.get("error", "")),
-            "solver": "ollama",
+            "solver": "rewrite_local" if result.get("rewrite_fallback") else "ollama",
             "total_tokens": result.get("total_tokens"),
             "model": result.get("model"),
             "intent": board.intent,

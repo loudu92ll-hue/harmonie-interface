@@ -114,7 +114,7 @@ Le rapport réel inclut l’état Ollama, les durées, les réponses complètes,
 
 ## Réécriture de texte et correction de code
 
-La suite séparée `tests/rewrite_suite.py` teste la création d’un texte, la correction grammaticale, l’enrichissement du vocabulaire et la réécriture de code avec une faute de syntaxe ou un défaut de calcul. Les textes sont soumis à relecture manuelle ; les corrections de code sont validées par analyse statique sans exécution du code généré.
+La suite séparée `tests/rewrite_suite.py` teste la création d’un texte, la correction grammaticale, l’enrichissement du vocabulaire et la réécriture de code avec une faute de syntaxe ou un défaut de calcul. Les textes sont soumis à relecture manuelle ; les corrections de code sont validées par analyse statique sans exécution du code généré. Une validation rejette les réponses hors sujet et utilise un repli local pour les corrections grammaticales ou synonymes simples.
 
 ```bash
 python tests/rewrite_suite.py
