@@ -19,6 +19,9 @@ class ComfyUIClient:
         checkpoint: Optional[str] = None,
         output_dir: Optional[Path] = None,
         timeout: float = 120.0,
+        steps: Optional[int] = None,
+        width: Optional[int] = None,
+        height: Optional[int] = None,
     ):
         if urlparse(base_url).hostname not in {"127.0.0.1", "localhost", "::1"}:
             raise ValueError("ComfyUI doit rester accessible uniquement en loopback.")
@@ -26,16 +29,19 @@ class ComfyUIClient:
         self.checkpoint = checkpoint or os.environ.get("HARMONIE_COMFY_CHECKPOINT")
         self.output_dir = Path(output_dir) if output_dir is not None else Path(__file__).parent.parent / "data" / "generated_images"
         self.timeout = timeout
+        self.steps = steps or int(os.environ.get("HARMONIE_COMFY_STEPS", "16"))
+        self.width = width or int(os.environ.get("HARMONIE_COMFY_WIDTH", "512"))
+        self.height = height or int(os.environ.get("HARMONIE_COMFY_HEIGHT", "512"))
 
     def _workflow(self, prompt: str) -> dict:
         return {
             "3": {"class_type": "CheckpointLoaderSimple", "inputs": {"ckpt_name": self.checkpoint}},
-            "4": {"class_type": "EmptyLatentImage", "inputs": {"width": 512, "height": 512, "batch_size": 1}},
+            "4": {"class_type": "EmptyLatentImage", "inputs": {"width": self.width, "height": self.height, "batch_size": 1}},
             "5": {
                 "class_type": "KSampler",
                 "inputs": {
                     "seed": uuid.uuid4().int % (2**32),
-                    "steps": 20,
+                    "steps": self.steps,
                     "cfg": 7.0,
                     "sampler_name": "euler",
                     "scheduler": "normal",
@@ -58,9 +64,10 @@ class ComfyUIClient:
         stop_event = threading.Event()
         watcher = None
         try:
+            client_id = uuid.uuid4().hex
             response = httpx.post(
                 f"{self.base_url}/prompt",
-                json={"prompt": self._workflow(prompt)},
+                json={"prompt": self._workflow(prompt), "client_id": client_id},
                 timeout=10.0,
             )
             response.raise_for_status()
@@ -68,7 +75,7 @@ class ComfyUIClient:
             if progress_callback:
                 watcher = threading.Thread(
                     target=self._watch_progress,
-                    args=(uuid.uuid4().hex, progress_callback, stop_event),
+                    args=(client_id, progress_callback, stop_event),
                     daemon=True,
                 )
                 watcher.start()

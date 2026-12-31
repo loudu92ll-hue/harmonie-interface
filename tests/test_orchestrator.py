@@ -1,5 +1,6 @@
 """Tests du routeur central Harmonie."""
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -10,6 +11,7 @@ sys.path.insert(0, str(ROOT))
 import harmonie_core.orchestrator as orchestrator_module
 from harmonie_core.orchestrator import Orchestrator
 from harmonie_core.blackboard import Blackboard
+from harmonie_core.vector_memory import LocalVectorMemory
 
 
 class OrchestratorTests(unittest.TestCase):
@@ -142,6 +144,39 @@ class OrchestratorTests(unittest.TestCase):
             )
         self.assertEqual(result["solver"], "rewrite_local")
         self.assertIn("ravi", result["response"])
+
+    def test_rewrite_uses_and_updates_memory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            memory = LocalVectorMemory(path=Path(directory) / "memory.json")
+            memory.add(
+                "Question : Réécris cette phrase : bonjour comment allez vous ?\nRéponse : Bonjour, comment allez-vous ?",
+                metadata={"rewrite": True},
+            )
+            orchestrator = Orchestrator(memory=memory)
+            with patch.object(
+                orchestrator_module,
+                "generate",
+                return_value={"status": "ok", "response": "Bonjour, comment allez-vous ?", "model": "llama3.2:1b"},
+            ) as fast:
+                result = orchestrator.answer(
+                    "Réécris cette phrase en corrigeant la grammaire : bonjour comment allez vous ?",
+                    self.context,
+                )
+            self.assertIn("références de style", fast.call_args.args[0])
+            self.assertTrue(result["memory_ids"])
+            self.assertEqual(len(memory), 2)
+
+    def test_rewrite_transmits_requested_writing_mode(self):
+        with patch.object(
+            orchestrator_module,
+            "generate",
+            return_value={"status": "ok", "response": "Je suis ravi de te voir.", "model": "llama3.2:1b"},
+        ) as fast:
+            self.orchestrator.answer(
+                "Reformule avec un vocabulaire plus riche : je suis content de te voir.",
+                dict(self.context, writing_mode="poétique"),
+            )
+        self.assertIn("Mode d’écriture demandé : poétique", fast.call_args.args[0])
 
     def test_unavailable_ollama_is_skipped(self):
         result = self.orchestrator.answer(

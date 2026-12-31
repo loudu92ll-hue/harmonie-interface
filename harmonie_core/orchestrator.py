@@ -47,6 +47,23 @@ class Orchestrator:
         board.trace.clear()
         return board
 
+    def _rewrite_memory_context(self, question: str):
+        if not self.memory or not self.reasoning.is_rewrite_request(question):
+            return "", []
+        source = extract_source(question) or question
+        records = self.memory.search(source, limit=2, threshold=-1.0)
+        excerpts = []
+        memory_ids = []
+        for record in records:
+            text = record.get("text", "").strip()
+            if text:
+                excerpts.append(text[:400])
+                memory_ids.append(record["id"])
+        if not excerpts:
+            return "", []
+        context = "Textes antérieurs à utiliser comme références de style et de vocabulaire :\n" + "\n".join(excerpts)
+        return context, memory_ids
+
     def _prepare(self, question: str, context: Optional[Dict[str, Any]], ollama_available: bool):
         board = self._new_board(context)
         intent = self.reasoning.analyze_question(question)
@@ -82,10 +99,15 @@ class Orchestrator:
             board.record("skipped")
             return board, intent, ("skipped", None)
 
+        memory_context, memory_ids = self._rewrite_memory_context(question)
+        if memory_ids:
+            board.update({"rewrite_memory_ids": memory_ids})
         prompt = self.reasoning.get_enhanced_prompt(
             question,
             environment=self._environment_text(board.values, ollama_available),
             previous_response=board.values.get("previous_response", ""),
+            memory_context=memory_context,
+            writing_mode=board.values.get("writing_mode", board.values.get("style", "")),
         )
         generate_func = (
             generate_complex
@@ -269,6 +291,7 @@ class Orchestrator:
             "solver": "rewrite_local" if result.get("rewrite_fallback") else "ollama",
             "total_tokens": result.get("total_tokens"),
             "model": result.get("model"),
+            "memory_ids": board.values.get("rewrite_memory_ids", []),
             "intent": board.intent,
             "uncertainty": board.uncertainty,
             "blackboard": board.snapshot(),
@@ -287,7 +310,7 @@ class Orchestrator:
             "uncertainty": board.uncertainty,
             "blackboard": board.snapshot(),
         }
-        for key in ("action", "error", "plan", "priors", "graph_sources", "perception", "validation"):
+        for key in ("action", "error", "plan", "priors", "graph_sources", "perception", "validation", "backend", "attempts", "total_elapsed_s"):
             if key in local_result:
                 result[key] = local_result[key]
         return result
@@ -334,6 +357,8 @@ class Orchestrator:
                         "intent": board.intent,
                         "solver": result.get("solver"),
                         "attachments": result.get("attachments", []),
+                        "rewrite": self.reasoning.is_rewrite_request(question),
+                        "writing_mode": board.values.get("writing_mode", board.values.get("style", "")),
                     },
                 )
                 result["memory_id"] = record["id"]

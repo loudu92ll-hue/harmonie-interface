@@ -231,14 +231,26 @@ class MediaEngine:
                 result = self.image_generator.generate(question)
         except Exception as error:
             return self._result("error", f"Génération d image impossible : {error}", "media_image")
+        metadata = {
+            key: result[key]
+            for key in ("backend", "attempts", "total_elapsed_s")
+            if key in result
+        }
         if result.get("status") != "ok":
-            return self._result("skipped", result.get("error", "Générateur d images indisponible."), "media_image")
+            status = "error" if result.get("status") == "error" else "skipped"
+            return self._result(
+                status,
+                result.get("error", "Générateur d images indisponible."),
+                "media_image",
+                **metadata,
+            )
         attachment = result.get("attachment")
         if not attachment:
-            return self._result("error", "Le générateur n’a retourné aucune image.", "media_image")
+            return self._result("error", "Le générateur n’a retourné aucune image.", "media_image", **metadata)
         return self._result(
             "ok",
             result.get("response", "Image générée localement."),
             "media_image",
             [attachment],
+            **metadata,
         )

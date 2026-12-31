@@ -113,6 +113,8 @@ class ReasoningEngine:
         user_query: str,
         environment: str = "",
         previous_response: str = "",
+        memory_context: str = "",
+        writing_mode: str = "",
     ) -> str:
         """Retourne le cadre, le contexte réel optionnel et la question."""
         framework = self.analyze_question(user_query)
@@ -122,10 +124,12 @@ class ReasoningEngine:
         rewrite_instruction = REWRITE_INSTRUCTION if rewrite else ""
         previous = f" Réponse précédente : {previous_response.rstrip().rstrip('.')}." if rewrite and previous_response else ""
         vocabulary = VOCABULARY_INSTRUCTION if rewrite and re.search(r"\bvocabulaire\b", user_query, re.IGNORECASE) else ""
+        mode = f" Mode d’écriture demandé : {writing_mode}." if rewrite and writing_mode else ""
+        memory = f" Références de style et de vocabulaire : {memory_context}" if rewrite and memory_context else ""
         table = ""
         if re.search(r"\b(tableau|table)\b", user_query, re.IGNORECASE):
             table = " Tableau Markdown : en-têtes non vides, séparateur valide et nombre de colonnes constant."
-        instructions = " ".join(part.strip() for part in (extra, context, previous, rewrite_instruction, vocabulary, table) if part)
+        instructions = " ".join(part.strip() for part in (extra, context, previous, rewrite_instruction, vocabulary, mode, memory, table) if part)
         if instructions:
             return f"{instructions}\n\n{user_query}"
         return user_query

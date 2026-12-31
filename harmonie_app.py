@@ -19,7 +19,7 @@ from ui.layout import input_layout
 from ui.media import media_height
 from ui.text_layout import message_text_height
 from harmonie_connectors.ollama_client import healthcheck, close as close_ollama
-from harmonie_connectors.comfyui_client import ComfyUIClient
+from harmonie_connectors.hybrid_image_generator import HybridImageGenerator
 from harmonie_connectors.web_image_search import WebImageSearch
 from harmonie_connectors.vision_analyzer import OllamaVisionAnalyzer
 from harmonie_core.voice_modulator import HarmonieVoice
@@ -199,7 +199,7 @@ class HarmonieApp:
         self.orchestrator = Orchestrator(
             memory=self.memory,
             media_engine=MediaEngine(
-                image_generator=ComfyUIClient(),
+                image_generator=HybridImageGenerator(),
                 web_search=WebImageSearch(),
                 vision_analyzer=vision_analyzer,
                 reasoner=MultimodalReasoner(vision_analyzer=vision_analyzer),

@@ -24,6 +24,19 @@ def media_height(attachment: dict, available_width: int) -> int:
     return height + 10
 
 
+def validate_image_preview(attachment: dict) -> dict:
+    if not attachment or attachment.get("type") != "image":
+        return {"valid": False, "error": "Pièce jointe image absente."}
+    path = attachment.get("path")
+    if not path or Path(path).suffix.casefold() not in IMAGE_SUFFIXES or not Path(path).is_file():
+        return {"valid": False, "error": "Fichier image local introuvable."}
+    try:
+        image = pygame.image.load(str(path))
+        return {"valid": True, "width": image.get_width(), "height": image.get_height()}
+    except (pygame.error, OSError) as error:
+        return {"valid": False, "error": str(error)}
+
+
 def draw_media(surface: pygame.Surface, attachment: dict, x: int, y: int, theme, available_width: int) -> pygame.Rect:
     width, height = media_dimensions(attachment, available_width)
     rect = pygame.Rect(x, y, width, height)

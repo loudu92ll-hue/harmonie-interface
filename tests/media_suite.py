@@ -8,13 +8,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from harmonie_connectors.comfyui_client import ComfyUIClient
+from PIL import Image
+
+from harmonie_connectors.hybrid_image_generator import HybridImageGenerator
 from harmonie_connectors.ollama_client import healthcheck
 from harmonie_connectors.vision_analyzer import OllamaVisionAnalyzer
 from harmonie_connectors.web_image_search import WebImageSearch
 from harmonie_core.media import MediaEngine
 from harmonie_core.orchestrator import Orchestrator
 from harmonie_core.reporting import open_report_in_notepad
+from ui.media import validate_image_preview
 
 
 CASES = [
@@ -100,7 +103,7 @@ def run_case(case, live=False):
         image = directory / "image.png"
         first_video = directory / "first.mp4"
         second_video = directory / "second.mp4"
-        image.write_bytes(b"image")
+        Image.new("RGB", (32, 32), (100, 150, 200)).save(image)
         first_video.write_bytes(b"video")
         second_video.write_bytes(b"video")
         context = {
@@ -111,7 +114,7 @@ def run_case(case, live=False):
         }
         if live:
             media_engine = MediaEngine(
-                image_generator=ComfyUIClient(),
+                image_generator=HybridImageGenerator(),
                 web_search=WebImageSearch(output_dir=directory / "internet"),
                 vision_analyzer=OllamaVisionAnalyzer(),
             )
@@ -122,11 +125,14 @@ def run_case(case, live=False):
                 video_analyzer=FakeVideoAnalyzer(),
                 video_editor=FakeVideoEditor(directory),
             )
-        return Orchestrator(media_engine=media_engine).answer(
+        result = Orchestrator(media_engine=media_engine).answer(
             case["question"],
             context=context,
             ollama_available=False,
         )
+        if case["id"] in {"M01", "M02"} and result.get("attachments"):
+            result["preview"] = validate_image_preview(result["attachments"][0])
+        return result
 
 
 def evaluate_case(case, result):
@@ -141,6 +147,11 @@ def evaluate_case(case, result):
         errors.append("nombre de pièces jointes incorrect")
     if not result.get("response", "").strip():
         errors.append("réponse vide")
+    if case["id"] in {"M01", "M02"} and result.get("attachments"):
+        preview = result.get("preview") or validate_image_preview(result["attachments"][0])
+        result["preview"] = preview
+        if not preview["valid"]:
+            errors.append(f"aperçu UI invalide={preview.get('error')}")
     return ("failed" if errors else "passed"), errors
 
 
@@ -164,6 +175,9 @@ def run_suite(live=False):
             "response": result.get("response", ""),
             "solver": result.get("solver"),
             "attachments": result.get("attachments", []),
+            "preview": result.get("preview"),
+            "backend": result.get("backend"),
+            "attempts": result.get("attempts", []),
             "duration_s": round(time.time() - case_started, 3),
         })
     evaluated = [result for result in results if result["status"] != "skipped"]
@@ -201,8 +215,14 @@ def write_reports(report):
             lines.append(f"  Erreurs: {'; '.join(result['errors'])}")
         if result["status"] == "skipped":
             lines.append(f"  Cause: {result['response'] or 'service optionnel indisponible'}")
+        if result["backend"]:
+            lines.append(f"  Backend: {result['backend']}")
+        if result["attempts"]:
+            lines.append(f"  Tentatives: {json.dumps(result['attempts'], ensure_ascii=False)}")
         if result["attachments"]:
             lines.append(f"  Pièces jointes: {json.dumps(result['attachments'], ensure_ascii=False)}")
+        if result["preview"]:
+            lines.append(f"  Aperçu UI: {json.dumps(result['preview'], ensure_ascii=False)}")
         lines.append(f"  Réponse: {result['response']}")
         lines.append(f"  Durée: {result['duration_s']}s")
         lines.append("")

@@ -114,7 +114,7 @@ Le rapport réel inclut l’état Ollama, les durées, les réponses complètes,
 
 ## Réécriture de texte et correction de code
 
-La suite séparée `tests/rewrite_suite.py` teste la création d’un texte, la correction grammaticale, l’enrichissement du vocabulaire et la réécriture de code avec une faute de syntaxe ou un défaut de calcul. Les textes sont soumis à relecture manuelle ; les corrections de code sont validées par analyse statique sans exécution du code généré. Une validation rejette les réponses hors sujet et utilise un repli local pour les corrections grammaticales ou synonymes simples.
+La suite séparée `tests/rewrite_suite.py` teste la création d’un texte, la correction grammaticale, l’enrichissement du vocabulaire et la réécriture de code avec une faute de syntaxe ou un défaut de calcul. Les textes sont soumis à relecture manuelle ; les corrections de code sont validées par analyse statique sans exécution du code généré. Une validation rejette les réponses hors sujet et utilise un repli local pour les corrections grammaticales ou synonymes simples. La mémoire vectorielle locale injecte deux exemples de styles et de vocabulaire dans les réécritures, transmet le mode d’écriture demandé et enregistre chaque nouvelle version pour les suivantes.
 
 ```bash
 python tests/rewrite_suite.py
@@ -143,6 +143,16 @@ powershell -File tests/run_media_simulation.ps1 -Live
 ```
 
 Le rapport `media_report.txt` s’ouvre automatiquement dans Notepad sous Windows.
+
+### Génération d’une image détaillée en 240 secondes maximum
+
+Le script `tests/generate_detail_image.py` génère une scène détaillée : un vieillard marocain en djellaba blanche dans un désert sous un ciel étoilé. Le routeur hybride impose un budget de 240 secondes et utilise par défaut 16 steps en 512 × 512.
+
+```powershell
+powershell -File tests/run_detail_image.ps1
+```
+
+ComfyUI doit être démarré en loopback avec un checkpoint SD 1.5 compatible low-VRAM, par exemple avec l’option `--lowvram`. Les réglages par défaut sont 16 steps en 512 × 512 ; ils sont modifiables avec `HARMONIE_COMFY_STEPS`, `HARMONIE_COMFY_WIDTH` et `HARMONIE_COMFY_HEIGHT`. Pour autoriser Diffusers en backend supplémentaire : `$env:HARMONIE_ENABLE_DIFFUSERS="1"`. Le rapport `detail_image_report.txt` et l’image générée sont ouverts localement après succès.
 
 ## Scénario perception + logique
 

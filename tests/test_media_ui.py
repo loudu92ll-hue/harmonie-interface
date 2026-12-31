@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 
 import pygame
 
-from ui.media import draw_media
+from ui.media import draw_media, validate_image_preview
 from ui.mystical_theme import Draw, Fonts, ThemeA
 from ui.text_layout import message_text_height, wrap_text
 
@@ -39,7 +39,11 @@ class MediaUiTests(unittest.TestCase):
             image.fill((255, 0, 0, 255))
             pygame.image.save(image, str(path))
             surface = pygame.Surface((800, 600))
-            rect = draw_media(surface, {"type": "image", "path": str(path)}, 10, 10, ThemeA, 320)
+            attachment = {"type": "image", "path": str(path)}
+            preview = validate_image_preview(attachment)
+            self.assertTrue(preview["valid"])
+            self.assertEqual((preview["width"], preview["height"]), (32, 32))
+            rect = draw_media(surface, attachment, 10, 10, ThemeA, 320)
             self.assertEqual((rect.width, rect.height), (320, 180))
 
     def test_message_returns_media_click_rectangle(self):
