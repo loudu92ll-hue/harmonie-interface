@@ -59,6 +59,19 @@ class RewriteTests(unittest.TestCase):
         self.assertEqual(bad_status, "failed")
         self.assertEqual(good_status, "manual")
 
+    def test_unchanged_text_and_missing_synonym_are_rejected(self):
+        case = next(case for case in rewrite_suite.CASES if case["id"] == "T03")
+        unchanged_status, _ = rewrite_suite.evaluate_case(
+            case,
+            {"status": "ok", "response": "Je suis content de te voir."},
+        )
+        synonym_status, _ = rewrite_suite.evaluate_case(
+            case,
+            {"status": "ok", "response": "Je suis ravi de te voir."},
+        )
+        self.assertEqual(unchanged_status, "failed")
+        self.assertEqual(synonym_status, "manual")
+
     def test_creation_allows_harmonie_but_rewrite_rejects_explanation(self):
         creation = next(case for case in rewrite_suite.CASES if case["id"] == "T01")
         rewrite = next(case for case in rewrite_suite.CASES if case["id"] == "T02")

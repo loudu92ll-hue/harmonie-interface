@@ -52,6 +52,7 @@ CASES = [
         "source": "je suis content de te voir",
         "previous_response": "Je suis content.",
         "mock": "Je suis ravi de te voir.",
+        "any_of": ["ravi", "heureux", "enchanté", "réjoui", "comblé"],
         "forbidden": ["je suis harmonie", "je ne peux pas", "voici la correction"],
     },
     {
@@ -75,6 +76,10 @@ CASES = [
         "expected": 15,
     },
 ]
+
+
+def normalize_rewrite_comparison(text):
+    return normalize_text(text).strip(" \t\r\n.!?…")
 
 
 def evaluate_expression(node, values):
@@ -157,9 +162,12 @@ def evaluate_case(case, result):
         response = result.get("response", "")
         if not response.strip():
             return "failed", ["réponse texte vide"]
-        if case["source"] and normalize_text(response) == normalize_text(case["source"]):
+        if case["source"] and normalize_rewrite_comparison(response) == normalize_rewrite_comparison(case["source"]):
             return "failed", ["le texte n’a pas été réécrit"]
         normalized = normalize_text(response)
+        alternatives = case.get("any_of", [])
+        if alternatives and not any(normalize_text(term) in normalized for term in alternatives):
+            return "failed", ["aucun synonyme enrichi détecté"]
         for term in case.get("required", []):
             if normalize_text(term) not in normalized:
                 return "failed", [f"élément source absent={term}"]
