@@ -14,11 +14,11 @@ FRAMEWORKS = {
     "math": " Raisonne étape par étape avec des notations mathématiques.",
     "logic": " Applique la logique formelle : prémisses → conclusion.",
     "tech": " Sois technique et précise.",
-    
-    # Rigor philosophique (Oxford)
+
+    # Rigueur philosophique (Oxford)
     "philo": " Analyse avec rigueur : définitions, arguments, nuances.",
     "ethics": " Considère les implications éthiques.",
-    
+
     # Général
     "general": "",
     "creative": " Sois créative et originale.",
@@ -37,27 +37,33 @@ KEYWORDS = {
 
 class ReasoningEngine:
     """Moteur de raisonnement avec frameworks MIT/Oxford"""
-    
+
     def __init__(self):
         pass
-    
+
     def analyze_question(self, question: str) -> str:
         """Détermine le framework approprié"""
         q = question.lower()
-        
+
         # Scorer chaque framework
         scores = {}
         for framework, keywords in KEYWORDS.items():
             score = sum(1 for kw in keywords if kw in q)
             if score > 0:
                 scores[framework] = score
-        
+
         if not scores:
             return "general"
-        
+
         # Retourner le framework avec le meilleur score
         return max(scores, key=scores.get)
-    
+
+    def get_system_prompt(self, user_query: str) -> str:
+        """Retourne le prompt système complet (pour l'API /api/chat)"""
+        framework = self.analyze_question(user_query)
+        extra = FRAMEWORKS.get(framework, "")
+        return f"{SYSTEM_PROMPT}{extra}"
+
     def get_enhanced_prompt(self, user_query: str) -> str:
         """
         Retourne un prompt COURT avec framework optionnel.
@@ -65,12 +71,12 @@ class ReasoningEngine:
         """
         framework = self.analyze_question(user_query)
         extra = FRAMEWORKS.get(framework, "")
-        
+
         # Prompt COURT : system + framework (si applicable) + question
         if extra:
             return f"{SYSTEM_PROMPT}{extra}\n\n{user_query}"
         return f"{SYSTEM_PROMPT}\n\n{user_query}"
-    
+
     def get_self_improvement_prompt(self, previous_response: str, feedback: str = "") -> str:
         """
         Génère un prompt pour que l'IA s'auto-améliore.
@@ -85,19 +91,19 @@ Améliore cette réponse en la rendant plus claire, précise et utile.
 
 if __name__ == "__main__":
     engine = ReasoningEngine()
-    
+
     test_questions = [
         "Quelle est la capitale de la France ?",
         "Explique la théorie de l'évolution",
-        "Résolue : 2x + 5 = 15",
+        "Résous : 2x + 5 = 15",
         "Qu'est-ce que la conscience ?",
         "Génère du code Python",
         "Raconte-moi une blague",
     ]
-    
+
     for q in test_questions:
         framework = engine.analyze_question(q)
-        prompt = engine.get_enhanced_prompt(q)
+        system = engine.get_system_prompt(q)
         print(f"\nQ: {q}")
         print(f"  Framework: {framework}")
-        print(f"  Prompt: {prompt[:80]}...")
+        print(f"  System: {system[:80]}")
