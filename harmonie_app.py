@@ -347,6 +347,7 @@ class HarmonieApp:
     def _ask(self, user_text):
         """Thread réseau : construit le prompt avec mémoire et appelle Ollama.
         Ne touche PAS à self.messages : le résultat est posté comme événement Pygame."""
+        start = time.time()
         try:
             if is_code_request(user_text):
                 result = generate_code(user_text)
@@ -356,7 +357,7 @@ class HarmonieApp:
                     reply = f"Code généré : {path}\n\n{code[:400]}{'...' if len(code) > 400 else ''}"
                 else:
                     reply = f"Erreur : {result.get('error')}"
-                latency = round(time.time() - __import__('time').time(), 2)
+                latency = round(time.time() - start, 2)
             else:
                 # Mémoire : on envoie l'historique de la conversation courante
                 history = self.conv.get_messages(limit=HISTORY_DEPTH)
