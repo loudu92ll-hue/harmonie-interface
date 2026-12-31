@@ -94,6 +94,7 @@ class RewriteTests(unittest.TestCase):
         self.assertIn("Réponse précédente", prompt)
         self.assertIn("enrichis le vocabulaire", prompt)
         self.assertIn("sans introduction", prompt)
+        self.assertIn("je suis ravi", prompt)
 
 
 if __name__ == "__main__":

@@ -61,6 +61,7 @@ COMPLEX_QUESTION_MIN_LENGTH = 80
 SHORT_COMPLEX_TOKEN_BUDGET = 128
 REWRITE_KEYWORDS = ["réécris", "réécrire", "réécriture", "reformule", "reformulation", "corrige", "améliore"]
 REWRITE_INSTRUCTION = " Réécris uniquement le texte demandé, sans introduction, sans te présenter, sans dialogue, sans répétition de la consigne et sans explication ou justification. Conserve tous les éléments du texte source, corrige la grammaire et enrichis le vocabulaire sans changer le sens."
+VOCABULARY_INSTRUCTION = " Utilise obligatoirement un synonyme plus précis ou plus soutenu que les mots simples du texte source. Exemple : « je suis content » → « je suis ravi »."
 
 
 class ReasoningEngine:
@@ -118,10 +119,11 @@ class ReasoningEngine:
         rewrite = self.is_rewrite_request(user_query)
         rewrite_instruction = REWRITE_INSTRUCTION if rewrite else ""
         previous = f" Réponse précédente : {previous_response}." if rewrite and previous_response else ""
+        vocabulary = VOCABULARY_INSTRUCTION if rewrite and re.search(r"\bvocabulaire\b", user_query, re.IGNORECASE) else ""
         table = ""
         if re.search(r"\b(tableau|table)\b", user_query, re.IGNORECASE):
             table = " Tableau Markdown : en-têtes non vides, séparateur valide et nombre de colonnes constant."
-        instructions = " ".join(part.strip() for part in (extra, context, previous, rewrite_instruction, table) if part)
+        instructions = " ".join(part.strip() for part in (extra, context, previous, rewrite_instruction, vocabulary, table) if part)
         if instructions:
             return f"{instructions}\n\n{user_query}"
         return user_query
