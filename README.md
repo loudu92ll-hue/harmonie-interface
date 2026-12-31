@@ -152,7 +152,7 @@ Le script `tests/generate_detail_image.py` génère une scène détaillée : un 
 powershell -File tests/run_detail_image.ps1
 ```
 
-ComfyUI doit être démarré en loopback avec un checkpoint SD 1.5 compatible low-VRAM, par exemple avec l’option `--lowvram`. Les réglages par défaut sont 16 steps en 512 × 512 ; ils sont modifiables avec `HARMONIE_COMFY_STEPS`, `HARMONIE_COMFY_WIDTH` et `HARMONIE_COMFY_HEIGHT`. Pour autoriser Diffusers en backend supplémentaire : `$env:HARMONIE_ENABLE_DIFFUSERS="1"`. Le rapport `detail_image_report.txt` et l’image générée sont ouverts localement après succès.
+ComfyUI doit être démarré en loopback avec un checkpoint SD 1.5 compatible low-VRAM, par exemple avec l’option `--lowvram`. Place le checkpoint dans `ComfyUI/models/checkpoints` ; tu peux donner son nom ou son chemin complet, Harmonie n’envoie que le nom du fichier à ComfyUI. Les réglages par défaut sont 16 steps en 512 × 512 ; ils sont modifiables avec `HARMONIE_COMFY_STEPS`, `HARMONIE_COMFY_WIDTH` et `HARMONIE_COMFY_HEIGHT`. Pour autoriser Diffusers en backend supplémentaire : `$env:HARMONIE_ENABLE_DIFFUSERS="1"`. Le rapport `detail_image_report.txt` et l’image générée sont ouverts localement après succès.
 
 ## Scénario perception + logique
 

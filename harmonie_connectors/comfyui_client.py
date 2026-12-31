@@ -13,6 +13,8 @@ import httpx
 
 
 class ComfyUIClient:
+    name = "comfyui"
+
     def __init__(
         self,
         base_url: str = "http://127.0.0.1:8188",
@@ -26,7 +28,8 @@ class ComfyUIClient:
         if urlparse(base_url).hostname not in {"127.0.0.1", "localhost", "::1"}:
             raise ValueError("ComfyUI doit rester accessible uniquement en loopback.")
         self.base_url = base_url.rstrip("/")
-        self.checkpoint = checkpoint or os.environ.get("HARMONIE_COMFY_CHECKPOINT")
+        checkpoint = checkpoint or os.environ.get("HARMONIE_COMFY_CHECKPOINT")
+        self.checkpoint = re.split(r"[\\/]", str(checkpoint))[-1] if checkpoint else None
         self.output_dir = Path(output_dir) if output_dir is not None else Path(__file__).parent.parent / "data" / "generated_images"
         self.timeout = timeout
         self.steps = steps or int(os.environ.get("HARMONIE_COMFY_STEPS", "16"))

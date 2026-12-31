@@ -82,9 +82,14 @@ class HybridImageGenerator:
             for attempt in attempts
         )
         status = "error" if timed_out else "skipped"
+        error = (
+            f"Délai maximal de {self.timeout:.0f} secondes atteint."
+            if timed_out
+            else "Aucun backend local d’image n’est joignable ou disponible. Vérifie ComfyUI sur 127.0.0.1:8188 et Automatic1111 sur 127.0.0.1:7860."
+        )
         return {
             "status": status,
-            "error": f"Aucun backend local d’image n’a généré une image dans le budget de {self.timeout:.0f} secondes.",
+            "error": error,
             "attempts": attempts,
             "total_elapsed_s": round(time.time() - started, 3),
         }

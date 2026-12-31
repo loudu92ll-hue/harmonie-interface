@@ -80,6 +80,11 @@ class ImageGenerationTests(unittest.TestCase):
         self.assertEqual(result["status"], "error")
         self.assertIn("Délai maximal", result["attempts"][0]["error"])
 
+    def test_comfyui_checkpoint_uses_filename_and_backend_name(self):
+        client = ComfyUIClient(checkpoint=r"C:\\modeles\\sd15.safetensors")
+        self.assertEqual(client.name, "comfyui")
+        self.assertEqual(client.checkpoint, "sd15.safetensors")
+
     def test_comfyui_uses_configured_resolution_and_steps(self):
         client = ComfyUIClient(checkpoint="modele.safetensors", steps=16, width=512, height=512)
         workflow = client._workflow("un chat")
