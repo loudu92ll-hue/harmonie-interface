@@ -59,6 +59,8 @@ TOKEN_BUDGETS = {
 COMPLEX_FRAMEWORKS = {"tech", "science", "philo", "ethics"}
 COMPLEX_QUESTION_MIN_LENGTH = 80
 SHORT_COMPLEX_TOKEN_BUDGET = 128
+REWRITE_KEYWORDS = ["réécris", "réécrire", "réécriture", "reformule", "reformulation", "corrige", "améliore"]
+REWRITE_INSTRUCTION = " Réécris le texte en français en corrigeant la grammaire et en enrichissant le vocabulaire sans changer le sens."
 
 
 class ReasoningEngine:
@@ -100,15 +102,26 @@ class ReasoningEngine:
             and len(question) >= COMPLEX_QUESTION_MIN_LENGTH
         )
 
-    def get_enhanced_prompt(self, user_query: str, environment: str = "") -> str:
+    def is_rewrite_request(self, question: str) -> bool:
+        return any(self._contains_keyword(question, keyword) for keyword in REWRITE_KEYWORDS)
+
+    def get_enhanced_prompt(
+        self,
+        user_query: str,
+        environment: str = "",
+        previous_response: str = "",
+    ) -> str:
         """Retourne le cadre, le contexte réel optionnel et la question."""
         framework = self.analyze_question(user_query)
         extra = FRAMEWORKS.get(framework, "")
         context = f"Contexte réel : {environment}." if framework == "env" and environment else ""
+        rewrite = self.is_rewrite_request(user_query)
+        rewrite_instruction = REWRITE_INSTRUCTION if rewrite else ""
+        previous = f" Réponse précédente : {previous_response}." if rewrite and previous_response else ""
         table = ""
         if re.search(r"\b(tableau|table)\b", user_query, re.IGNORECASE):
             table = " Tableau Markdown : en-têtes non vides, séparateur valide et nombre de colonnes constant."
-        instructions = " ".join(part.strip() for part in (extra, context, table) if part)
+        instructions = " ".join(part.strip() for part in (extra, context, previous, rewrite_instruction, table) if part)
         if instructions:
             return f"{instructions}\n\n{user_query}"
         return user_query

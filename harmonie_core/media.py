@@ -21,6 +21,10 @@ def detect_media_request(question: str) -> Optional[str]:
         r"\b(image|photo)\b.*\b(analyse|décris|decris)\b", query
     ):
         return "image_analyze"
+    if "video" in query and re.search(r"\b(analyse|decris|percois|resume)\b", query):
+        return "video_analyze"
+    if "video" in query and re.search(r"\b(montage|monter|assemble|assembler|edite|editer|cree|creer)\b", query):
+        return "video_montage"
     if "video" in query and re.search(r"\b(ouvre|ouvrir|lecture|lire|montre)\b", query):
         return "video_open"
     if re.search(r"\b(image|images|photo|photos)\b", query) and re.search(
@@ -51,11 +55,21 @@ def media_uri(attachment: Dict[str, Any]) -> str:
 class MediaEngine:
     """Route les demandes multimédias vers des adaptations locales optionnelles."""
 
-    def __init__(self, image_generator=None, web_search=None, vision_analyzer=None, reasoner=None):
+    def __init__(
+        self,
+        image_generator=None,
+        web_search=None,
+        vision_analyzer=None,
+        reasoner=None,
+        video_analyzer=None,
+        video_editor=None,
+    ):
         self.image_generator = image_generator
         self.web_search = web_search
         self.vision_analyzer = vision_analyzer
         self.reasoner = reasoner
+        self.video_analyzer = video_analyzer
+        self.video_editor = video_editor
 
     @staticmethod
     def _result(status: str, response: str, solver: str, attachments=None, **extra):
@@ -73,6 +87,76 @@ class MediaEngine:
         if request is None:
             return None
         context = context or {}
+        if request == "video_analyze":
+            path = context.get("media_path") or context.get("video_path")
+            if not path:
+                return self._result(
+                    "clarification",
+                    "Quelle vidéo locale veux-tu que j’analyse ?",
+                    "media_video_analysis",
+                )
+            if self.reasoner is not None:
+                try:
+                    return self.reasoner.analyze(path, question, context)
+                except Exception as error:
+                    return self._result("error", f"Analyse vidéo impossible : {error}", "multimodal_reasoner")
+            if self.video_analyzer is None:
+                return self._result(
+                    "skipped",
+                    "L’analyse vidéo locale n’est pas configurée : extracteur de frames ou modèle de vision requis.",
+                    "media_video_analysis",
+                )
+            try:
+                result = self.video_analyzer.analyze(str(path))
+            except Exception as error:
+                return self._result("error", f"Analyse vidéo impossible : {error}", "media_video_analysis")
+            if result.get("status") != "ok":
+                return self._result(
+                    "skipped" if result.get("status") == "skipped" else "error",
+                    result.get("error", "Analyse vidéo indisponible."),
+                    "media_video_analysis",
+                )
+            return self._result("ok", result.get("response", ""), "media_video_analysis")
+        if request == "video_montage":
+            paths = context.get("media_paths") or context.get("media_path")
+            if isinstance(paths, str):
+                paths = [paths]
+            if not paths:
+                return self._result(
+                    "clarification",
+                    "Quelles vidéos locales veux-tu assembler ?",
+                    "media_montage",
+                )
+            if self.video_editor is None:
+                return self._result(
+                    "skipped",
+                    "Le mini-montage vidéo local n’est pas configuré : un éditeur local est requis.",
+                    "media_montage",
+                )
+            try:
+                result = self.video_editor.create_montage(paths, question, context.get("output_dir"))
+            except Exception as error:
+                return self._result("error", f"Montage vidéo impossible : {error}", "media_montage")
+            if result.get("status") != "ok":
+                return self._result(
+                    "skipped" if result.get("status") == "skipped" else "error",
+                    result.get("error", "Montage vidéo indisponible."),
+                    "media_montage",
+                )
+            attachment = result.get("attachment")
+            if not attachment:
+                return self._result("error", "Le montage n’a retourné aucune vidéo.", "media_montage")
+            try:
+                media_uri(attachment)
+            except ValueError as error:
+                return self._result("error", str(error), "media_montage")
+            return self._result(
+                "ok",
+                result.get("response", "Mini-montage vidéo créé localement."),
+                "media_montage",
+                [attachment],
+                action="open_media",
+            )
         if request == "video_open":
             path = context.get("media_path")
             if not path:

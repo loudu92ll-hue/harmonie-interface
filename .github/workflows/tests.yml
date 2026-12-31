@@ -41,6 +41,7 @@ jobs:
           python tests/test_media_ui.py
           python tests/test_stress.py
           python tests/test_profiles.py
+          python tests/test_rewrite.py
           python tests/test_multimodal_reasoning.py
           python tests/test_scenarios.py
 
@@ -52,6 +53,12 @@ jobs:
 
       - name: Run 50-profile simulation
         run: python tests/profile_simulation.py
+
+      - name: Run rewrite suite
+        run: python tests/rewrite_suite.py
+
+      - name: Run media suite
+        run: python tests/media_suite.py
 
       - name: Run advanced scenarios
         run: python tests/scenario_suite.py
@@ -67,6 +74,8 @@ jobs:
           path: |
             reliability_report.*
             profile_report.*
+            rewrite_report.*
+            media_report.*
             scenario_report.*
             stress_report.json
             test_report.txt

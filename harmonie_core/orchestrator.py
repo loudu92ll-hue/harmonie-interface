@@ -84,6 +84,7 @@ class Orchestrator:
         prompt = self.reasoning.get_enhanced_prompt(
             question,
             environment=self._environment_text(board.values, ollama_available),
+            previous_response=board.values.get("previous_response", ""),
         )
         generate_func = (
             generate_complex

@@ -112,6 +112,38 @@ powershell -File tests/run_profile_simulation.ps1 -Live
 
 Le rapport réel inclut l’état Ollama, les durées, les réponses complètes, les pièces jointes, les priors, les sources GraphRAG et la validation des plans. Il s’ouvre automatiquement dans Notepad à la fin du test.
 
+## Réécriture de texte et correction de code
+
+La suite séparée `tests/rewrite_suite.py` teste la création d’un texte, la correction grammaticale, l’enrichissement du vocabulaire et la réécriture de code avec une faute de syntaxe ou un défaut de calcul. Les textes sont soumis à relecture manuelle ; les corrections de code sont validées par analyse statique sans exécution du code généré.
+
+```bash
+python tests/rewrite_suite.py
+```
+
+Sur Windows, avec Ollama démarré :
+
+```powershell
+powershell -File tests/run_rewrite_simulation.ps1 -Live
+```
+
+Le rapport `rewrite_report.txt` s’ouvre automatiquement dans Notepad sous Windows.
+
+## Scénarios multimédias
+
+La suite `tests/media_suite.py` couvre la génération d’une image, la recherche d’une image sur Internet, l’analyse d’une vidéo locale et la création d’un mini-montage. Les adaptateurs vidéo sont optionnels ; sans extracteur de frames, modèle de vision ou éditeur local, les cas sont explicitement ignorés avec leur cause au lieu d’être simulés.
+
+```bash
+python tests/media_suite.py
+```
+
+Sur Windows :
+
+```powershell
+powershell -File tests/run_media_simulation.ps1 -Live
+```
+
+Le rapport `media_report.txt` s’ouvre automatiquement dans Notepad sous Windows.
+
 ## Scénario perception + logique
 
 `tests/test_multimodal_reasoning.py` couvre un schéma technique, la récupération GraphRAG locale, l’ajustement des priors, la génération d’un plan JSON et sa validation. Le validateur Outlines est enfichable ; sans bibliothèque Outlines, le repli est le schéma strict local `action_plan.py`. Les tests du sandbox utilisent une perception et une génération factices ; un test réel nécessite un modèle de vision Ollama et un modèle de génération disponible.

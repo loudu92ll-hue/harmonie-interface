@@ -84,6 +84,15 @@ class ExtendedTests(unittest.TestCase):
         self.assertEqual(detect_media_request("Génère une image d’un chat"), "image_generate")
         self.assertEqual(detect_media_request("Montre une image sur Internet"), "image_search")
         self.assertEqual(detect_media_request("Ouvre une vidéo"), "video_open")
+        self.assertEqual(detect_media_request("Analyse cette vidéo locale"), "video_analyze")
+        self.assertEqual(detect_media_request("Crée un mini-montage vidéo"), "video_montage")
+
+    def test_video_features_have_explicit_fallbacks(self):
+        engine = MediaEngine()
+        analysis = engine.solve("Analyse cette vidéo locale", context={"media_path": "clip.mp4"})
+        montage = engine.solve("Crée un mini-montage vidéo", context={"media_paths": ["a.mp4", "b.mp4"]})
+        self.assertEqual(analysis["status"], "skipped")
+        self.assertEqual(montage["status"], "skipped")
 
     def test_media_engine_has_explicit_fallback(self):
         result = MediaEngine().solve("Génère une image d’un chat")

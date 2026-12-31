@@ -21,7 +21,16 @@ CODE_TRIGGERS = [
     "crée une fonction",
     "développe une fonction",
     "code source",
+    "réécris du code",
+    "réécris ce code",
+    "réécris le code",
+    "réécrire du code",
+    "refactorise",
+    "améliore ce code",
+    "optimise ce code",
 ]
+
+REWRITE_CODE_TRIGGERS = ["réécris", "réécrire", "refactorise", "améliore", "optimise"]
 
 
 def is_code_request(text: str) -> bool:
@@ -30,12 +39,16 @@ def is_code_request(text: str) -> bool:
     return any(trigger in text_lower for trigger in CODE_TRIGGERS)
 
 
+def is_code_rewrite_request(text: str) -> bool:
+    text_lower = text.lower()
+    return any(trigger in text_lower for trigger in REWRITE_CODE_TRIGGERS)
+
+
 def extract_code_spec(text: str) -> str:
     """Extrait la specification du code à générer"""
-    # Enlever les triggers pour obtenir la spec
     spec = text
     for trigger in CODE_TRIGGERS:
-        spec = spec.replace(trigger, "")
+        spec = re.sub(re.escape(trigger), "", spec, flags=re.IGNORECASE)
     return spec.strip(" :-?,")
 
 # === PROMPTS DE GÉNÉRATION DE CODE ===
@@ -48,7 +61,12 @@ def generate_code(spec: str) -> dict:
     Génère du code Python à partir d'une specification.
     Retourne un dict avec le code et des métadonnées.
     """
-    prompt = f"Génère du code Python pour : {spec}\n\nCode Python :"
+    action = (
+        "Réécris et corrige le code Python fourni en conservant le comportement attendu"
+        if is_code_rewrite_request(spec)
+        else "Génère du code Python pour"
+    )
+    prompt = f"{action} : {spec}\n\nCode Python :"
 
     try:
         result = generate_complex(prompt, system=CODE_SYSTEM_PROMPT, max_tokens=512)
