@@ -124,8 +124,9 @@ class Orchestrator:
         complex_requested = generate_func is generate_complex
         model = COMPLEX_MODEL if complex_requested else DEFAULT_MODEL
         max_tokens = self.reasoning.get_token_budget(question)
+        system_prompt = self._model_system_prompt(question)
         accumulated = ""
-        for event in self._stream_model(prompt, model, complex_requested, max_tokens):
+        for event in self._stream_model(prompt, model, complex_requested, max_tokens, system_prompt):
             if event["type"] == "delta":
                 fragment = event.get("response", "")
                 accumulated += fragment
@@ -156,18 +157,31 @@ class Orchestrator:
         }
         yield {"type": "done", "result": self._finalize(result, question, board)}
 
-    def _stream_model(self, prompt: str, model: str, complex_requested: bool, max_tokens: int):
+    def _model_system_prompt(self, question: str) -> str:
+        if self.reasoning.is_rewrite_request(question):
+            return self.reasoning.rewrite_system_prompt
+        return self.reasoning.system_prompt
+
+    def _stream_model(
+        self,
+        prompt: str,
+        model: str,
+        complex_requested: bool,
+        max_tokens: int,
+        system_prompt: Optional[str] = None,
+    ):
+        system_prompt = system_prompt or self.reasoning.system_prompt
         for event in generate_stream(
             prompt,
             model=model,
-            system=self.reasoning.system_prompt,
+            system=system_prompt,
             max_tokens=max_tokens,
         ):
             if complex_requested and event["type"] == "error" and event.get("error") != "Timeout":
                 for fallback in generate_stream(
                     prompt,
                     model=DEFAULT_MODEL,
-                    system=self.reasoning.system_prompt,
+                    system=system_prompt,
                     max_tokens=max_tokens,
                 ):
                     fallback["fallback_to_default"] = True
@@ -205,7 +219,7 @@ class Orchestrator:
         prompt, generate_func = payload
         result = generate_func(
             prompt,
-            system=self.reasoning.system_prompt,
+            system=self._model_system_prompt(question),
             max_tokens=self.reasoning.get_token_budget(question),
         )
         board.record("ollama")

@@ -92,7 +92,7 @@ class RewriteTests(unittest.TestCase):
             previous_response="Je suis content.",
         )
         self.assertIn("Réponse précédente", prompt)
-        self.assertIn("enrichis le vocabulaire", prompt)
+        self.assertIn("synonyme plus précis", prompt)
         self.assertIn("sans introduction", prompt)
         self.assertIn("je suis ravi", prompt)
 

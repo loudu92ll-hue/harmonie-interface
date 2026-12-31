@@ -99,6 +99,22 @@ class OrchestratorTests(unittest.TestCase):
             fast.assert_called_once()
             complex_model.assert_not_called()
 
+    def test_rewrite_uses_dedicated_system_prompt(self):
+        with patch.object(
+            orchestrator_module,
+            "generate",
+            return_value={"status": "ok", "response": "Bonjour, comment allez-vous ?", "model": "llama3.2:1b"},
+        ) as fast:
+            result = self.orchestrator.answer(
+                "Réécris cette phrase en corrigeant la grammaire : bonjour comment allez vous ?",
+                self.context,
+            )
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(
+            fast.call_args.kwargs["system"],
+            self.orchestrator.reasoning.rewrite_system_prompt,
+        )
+
     def test_unavailable_ollama_is_skipped(self):
         result = self.orchestrator.answer(
             "Quelle heure est-il ?",
