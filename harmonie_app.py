@@ -11,15 +11,26 @@ import threading
 import webbrowser
 import re
 import os
+import platform
+import queue
 from ui.mystical_theme import Fonts, Draw, ThemeA, ThemeB
 from ui.icons import load_all_icons
-from harmonie_connectors.ollama_client import generate, healthcheck, close as close_ollama
+from ui.layout import input_layout
+from ui.media import media_height
+from ui.text_layout import message_text_height
+from harmonie_connectors.ollama_client import healthcheck, close as close_ollama
+from harmonie_connectors.hybrid_image_generator import HybridImageGenerator
+from harmonie_connectors.web_image_search import WebImageSearch
+from harmonie_connectors.vision_analyzer import OllamaVisionAnalyzer
 from harmonie_core.voice_modulator import HarmonieVoice
 from harmonie_core.conversation_manager import ConversationManager
 from harmonie_core.speech_to_text import SpeechToText
 from harmonie_core.settings_manager import SettingsManager
-from harmonie_core.reasoning_engine import ReasoningEngine
-from harmonie_core.code_generator import is_code_request, generate_code, save_code_to_file
+from harmonie_core.orchestrator import Orchestrator
+from harmonie_core.code_generator import save_code_to_file
+from harmonie_core.media import MediaEngine, media_uri
+from harmonie_core.multimodal_reasoner import MultimodalReasoner
+from harmonie_core.vector_memory import LocalVectorMemory
 
 MIN_W, MIN_H = 800, 600
 FPS = 60
@@ -98,17 +109,37 @@ class SideItem:
 # === MESSAGE ===
 
 class Msg:
-    def __init__(self, text, is_user=True, msg_id=None):
+    def __init__(self, text, is_user=True, msg_id=None, attachment=None):
         self.text = text
         self.is_user = is_user
         self.msg_id = msg_id
+        self.attachment = attachment
         self.font = Fonts.get(15)
+        self.links = re.findall(r'https?://\S+', text)
+        self.link_rects = []
+        self.media_rects = []
+
+    def set_text(self, text):
+        self.text = text
         self.links = re.findall(r'https?://\S+', text)
         self.link_rects = []
     
     def draw(self, surface, x, y, theme, max_w=500, icon_surfaces=None):
         self.link_rects = []
-        h = Draw.message(surface, x, y, self.text, self.is_user, theme, self.font, max_w, icon_surfaces)
+        self.media_rects = []
+        h = Draw.message(
+            surface,
+            x,
+            y,
+            self.text,
+            self.is_user,
+            theme,
+            self.font,
+            max_w,
+            icon_surfaces,
+            attachment=self.attachment,
+            media_rects=self.media_rects,
+        )
         
         if self.links:
             lf = Fonts.get(11)
@@ -128,6 +159,12 @@ class Msg:
                 return link
         return None
 
+    def check_media(self, pos):
+        for rect, attachment in self.media_rects:
+            if rect.collidepoint(pos):
+                return attachment
+        return None
+
 # === APPLICATION ===
 
 class HarmonieApp:
@@ -139,7 +176,8 @@ class HarmonieApp:
         self.theme = Draw.get_theme(self.theme_name)
         
         # Taille + centrage
-        w, h = 1000, 700
+        w = max(MIN_W, int(self.settings.get("window_width", 1000)))
+        h = max(MIN_H, int(self.settings.get("window_height", 700)))
         info = pygame.display.Info()
         x = (info.current_w - w) // 2
         y = (info.current_h - h) // 2
@@ -156,7 +194,20 @@ class HarmonieApp:
         self.voice.set_profile(self.settings.get("voice_profile", "chaleureuse"))
         self.conv = ConversationManager()
         self.stt = SpeechToText()
-        self.reasoning = ReasoningEngine()
+        self.memory = LocalVectorMemory()
+        vision_analyzer = OllamaVisionAnalyzer()
+        self.orchestrator = Orchestrator(
+            memory=self.memory,
+            media_engine=MediaEngine(
+                image_generator=HybridImageGenerator(),
+                web_search=WebImageSearch(),
+                vision_analyzer=vision_analyzer,
+                reasoner=MultimodalReasoner(vision_analyzer=vision_analyzer),
+            ),
+        )
+        self.ui_events = queue.Queue()
+        self.voice_lock = threading.Lock()
+        self.status_message = ""
         
         # Icônes PNG professionnelles
         self.icons = load_all_icons(size=64)
@@ -179,9 +230,22 @@ class HarmonieApp:
         self.layout()
     
     def _load_history(self):
-        welcome = "Bonjour ! Comment puis-je vous aider aujourd'hui ?"
-        self.messages.append(Msg(welcome, is_user=False, msg_id=0))
-        self.conv.add_message("assistant", welcome)
+        history = self.conv.get_messages()
+        if not history:
+            welcome = "Bonjour ! Comment puis-je vous aider aujourd'hui ?"
+            self.messages.append(Msg(welcome, is_user=False, msg_id=0))
+            self.conv.add_message("assistant", welcome)
+            return
+        for index, message in enumerate(history):
+            metadata = message.get("metadata") or {}
+            self.messages.append(
+                Msg(
+                    message.get("content", ""),
+                    is_user=message.get("role") == "user",
+                    msg_id=index,
+                    attachment=metadata.get("attachment"),
+                )
+            )
     
     def layout(self):
         w, h = self.screen.get_size()
@@ -204,16 +268,14 @@ class HarmonieApp:
         self.chat = pygame.Rect(cx, chat_top, w - cx - 15, chat_bottom - chat_top)
         self.scrollbar_rect = pygame.Rect(self.chat.right - 8, self.chat.y + 5, 6, self.chat.height - 10)
         
-        iy = h - 75
-        input_x = 15
-        input_width = w - 30 - 200
-        self.input_rect = pygame.Rect(input_x, iy, input_width, 50)
-        self.mic_rect = pygame.Rect(w - 190, iy + 7, 40, 40)
-        self.enter_rect = pygame.Rect(w - 145, iy + 7, 80, 35)
-        self.send_btn = Btn(pygame.Rect(w - 55, iy + 7, 45, 35), "Valider", self.send_message, primary=True)
+        rects = input_layout(w, h)
+        self.input_rect = pygame.Rect(*rects["input"])
+        self.mic_rect = pygame.Rect(*rects["mic"])
+        self.enter_rect = pygame.Rect(*rects["enter"])
+        self.send_btn = Btn(pygame.Rect(*rects["send"]), "Valider", self.send_message, primary=True)
         
         self.theme_btn = pygame.Rect(w - 100, 25, 80, 30)
-        self.status = pygame.Rect(15, h - 30, w - 30, 20)
+        self.status = pygame.Rect(*rects["status"])
     
     def set_side(self, name):
         self.active_side = name
@@ -266,41 +328,85 @@ class HarmonieApp:
         self.input_text = ""
         self.input_active = False
         self.auto_scroll = True
+        self.status_message = ""
         
         self.messages.append(Msg(text, is_user=True, msg_id=len(self.messages)))
         self.conv.add_message("user", text)
-        
-        threading.Thread(target=self._ask, args=(text,), daemon=True).start()
-    
-    def _ask(self, user_text):
-        tid = f"thinking_{time.time()}"
+        tid = f"thinking_{time.time()}_{len(self.messages)}"
         self.messages.append(Msg("Je réfléchis...", is_user=False, msg_id=tid))
-        
+        threading.Thread(target=self._ask, args=(text, tid), daemon=True).start()
+
+    def _ask(self, user_text, tid):
         try:
-            if is_code_request(user_text):
-                result = generate_code(user_text)
-                if result["status"] == "ok":
-                    code = result["code"]
-                    path = save_code_to_file(code, f"code_{int(time.time())}.py")
-                    reply = f"Code généré : {path}\n\n{code[:200]}{'...' if len(code) > 200 else ''}"
+            def image_progress(data):
+                if data.get("type") == "progress":
+                    value = data.get("data", {}).get("value")
+                    text = f"Génération image : {value}%" if value is not None else "Génération image en cours..."
                 else:
-                    reply = f"Erreur : {result.get('error')}"
+                    text = "Génération image : étape en cours..."
+                self.ui_events.put(("update", tid, text))
+
+            environment_context = {
+                "os": platform.system(),
+                "ollama": self.ollama_ok,
+                "tools": ["maths", "code", "voix", "images"],
+                "country": None,
+                "progress_callback": image_progress,
+            }
+            final_result = None
+            for event in self.orchestrator.answer_stream(
+                user_text,
+                context=environment_context,
+                ollama_available=self.ollama_ok,
+            ):
+                if event["type"] in {"status", "delta"} and event.get("text"):
+                    self.ui_events.put(("update", tid, event["text"]))
+                elif event["type"] == "done":
+                    final_result = event["result"]
+            if final_result is None:
+                raise RuntimeError("Aucune réponse reçue de l’orchestrateur.")
+            result = final_result
+            if result["status"] == "ok" and result.get("code"):
+                code = result["code"]
+                path = save_code_to_file(code, f"code_{int(time.time())}.py")
+                reply = f"Code généré : {path}\n\n{code[:200]}{'...' if len(code) > 200 else ''}"
             else:
-                prompt = self.reasoning.get_enhanced_prompt(user_text)
-                result = generate(prompt)
-                reply = result["response"] if result["status"] == "ok" else f"Erreur : {result.get('error')}"
-        except Exception as e:
-            reply = f"Erreur : {str(e)}"
-        
-        self.messages = [m for m in self.messages if m.msg_id != tid]
-        self.messages.append(Msg(reply, is_user=False, msg_id=f"resp_{time.time()}"))
-        self.conv.add_message("assistant", reply, {})
-        
-        w, h = self.screen.get_size()
-        self.settings.set("window_width", w)
-        self.settings.set("window_height", h)
-        
-        self.voice.speak(reply[:150], add_personality=True)
+                reply = result.get("response", "")
+            attachments = result.get("attachments") or []
+            attachment = attachments[0] if attachments else None
+        except Exception as error:
+            reply = f"Erreur : {error}"
+            attachment = None
+        self.ui_events.put(("response", tid, reply, attachment))
+        try:
+            with self.voice_lock:
+                self.voice.speak(reply[:150], add_personality=True)
+        except Exception:
+            pass
+
+    def _process_events(self):
+        while True:
+            try:
+                event = self.ui_events.get_nowait()
+            except queue.Empty:
+                break
+            if event[0] == "update":
+                _, tid, text = event
+                for message in self.messages:
+                    if message.msg_id == tid:
+                        message.set_text(text)
+            elif event[0] == "response":
+                _, tid, reply, attachment = event
+                self.messages = [message for message in self.messages if message.msg_id != tid]
+                self.messages.append(
+                    Msg(reply, is_user=False, msg_id=f"resp_{time.time()}_{len(self.messages)}", attachment=attachment)
+                )
+                metadata = {"attachment": attachment} if attachment else {}
+                self.conv.add_message("assistant", reply, metadata)
+                w, h = self.screen.get_size()
+                self.settings.set("window_width", w)
+                self.settings.set("window_height", h)
+                self.auto_scroll = True
     
     def draw_header(self):
         theme = self.theme
@@ -366,19 +472,7 @@ class HarmonieApp:
             Draw.scrollbar(self.screen, self.scrollbar_rect, theme, self.scroll_offset, total_height, visible_height)
     
     def _estimate_height(self, msg, max_w):
-        words = msg.text.split(' ')
-        lines = 1
-        current_width = 0
-        font = msg.font
-        for word in words:
-            test_width = font.size(word)[0] + 5
-            if current_width + test_width > max_w - 60:
-                lines += 1
-                current_width = test_width
-            else:
-                current_width += test_width
-        lh = font.get_height() + 2
-        return lines * lh + 24 + 15
+        return message_text_height(msg.text, msg.font, max_w - 60) + media_height(msg.attachment, max_w - 24)
     
     def draw_input(self):
         theme = self.theme
@@ -386,40 +480,27 @@ class HarmonieApp:
         
         if self.input_active and int(time.time() * 2) % 2 == 0:
             f = Fonts.get(14)
-            if self.input_text:
-                tw = f.size(self.input_text)[0]
-                cx = self.input_rect.x + 12 + tw
-            else:
-                cx = self.input_rect.x + 12
-            pygame.draw.line(self.screen, theme.ACCENT, (cx, self.input_rect.y+8), (cx, self.input_rect.bottom-8), 2)
-        
-        # Micro avec icône PNG
-        mic_color = theme.ENERGY if self.mic_active else theme.TEXT_DIM
-        pygame.draw.circle(self.screen, mic_color, self.mic_rect.center, self.mic_rect.width//2)
-        pygame.draw.circle(self.screen, theme.BORDER, self.mic_rect.center, self.mic_rect.width//2, 2)
-        
-        if "mic" in self.icon_surfaces:
-            mic_surf = self.icon_surfaces["mic"]
-            target_size = self.mic_rect.width - 12
-            if mic_surf.get_width() != target_size:
-                mic_surf = pygame.transform.smoothscale(mic_surf, (target_size, target_size))
-            if self.mic_active:
-                mic_surf = self._recolor_surface(mic_surf, (255, 255, 255))
-            self.screen.blit(mic_surf, mic_surf.get_rect(center=self.mic_rect.center))
+            max_text_width = self.input_rect.width - 24
+            tw = min(f.size(self.input_text)[0], max_text_width) if self.input_text else 0
+            cx = min(self.input_rect.x + 12 + tw, self.input_rect.right - 12)
+            pygame.draw.line(self.screen, theme.ACCENT, (cx, self.input_rect.y+10), (cx, self.input_rect.bottom-10), 2)
+
+        Draw.mic_button(
+            self.screen,
+            self.mic_rect,
+            theme,
+            active=self.mic_active,
+            icon_surfaces=self.icon_surfaces,
+        )
         
         Draw.button(self.screen, self.enter_rect, "Entrée / Sortie", theme, primary=False)
         self.send_btn.draw(self.screen, theme, self.icon_surfaces)
-    
-    def _recolor_surface(self, surf, color):
-        recolored = surf.copy()
-        recolored.fill(color, special_flags=pygame.BLEND_RGBA_MULT)
-        return recolored
     
     def draw_status(self):
         theme = self.theme
         ollama = "En ligne" if self.ollama_ok else "Hors ligne"
         model = "Modèle local" if theme.name == "A" else "Connecté"
-        text = f"Harmonie  |  {ollama}  •  {model}  |  {len(self.messages)} message{'s' if len(self.messages) > 1 else ''}"
+        text = self.status_message or f"Harmonie  |  {ollama}  •  {model}  |  {len(self.messages)} message{'s' if len(self.messages) > 1 else ''}"
         f = Fonts.get(11)
         ts = f.render(text, True, theme.TEXT_DIM)
         self.screen.blit(ts, (self.status.x + 5, self.status.centery - 7))
@@ -458,6 +539,13 @@ class HarmonieApp:
                     self.scroll_offset = int((rel_y / self.scrollbar_rect.height) * max_scroll)
             
             for msg in self.messages:
+                attachment = msg.check_media(pos)
+                if attachment:
+                    try:
+                        webbrowser.open(media_uri(attachment))
+                    except ValueError as error:
+                        self.status_message = str(error)
+                    break
                 link = msg.check_link(pos)
                 if link:
                     webbrowser.open(link)
@@ -492,7 +580,8 @@ class HarmonieApp:
                 if event.type == pygame.QUIT:
                     self.running = False
                 self.handle_input(event)
-            
+
+            self._process_events()
             if int(self.t) % 30 == 0:
                 self.ollama_ok = healthcheck().get("status") == "ok"
             

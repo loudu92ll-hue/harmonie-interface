@@ -43,7 +43,11 @@ def test_latency():
     for i, q in enumerate(questions, 1):
         prompt = engine.get_enhanced_prompt(q)
         t0 = time.time()
-        result = generate(prompt)
+        result = generate(
+            prompt,
+            system=engine.system_prompt,
+            max_tokens=engine.get_token_budget(q),
+        )
         elapsed = time.time() - t0
         times.append(elapsed)
         
@@ -68,7 +72,11 @@ def test_latency():
     def ask(q, idx):
         prompt = engine.get_enhanced_prompt(q)
         t0 = time.time()
-        result = generate(prompt)
+        result = generate(
+            prompt,
+            system=engine.system_prompt,
+            max_tokens=engine.get_token_budget(q),
+        )
         elapsed = time.time() - t0
         results.append((idx, elapsed, result["status"]))
     
