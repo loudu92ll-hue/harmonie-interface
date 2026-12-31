@@ -260,6 +260,7 @@ class HarmonieApp:
         self.mic_rect = pygame.Rect(w - 190, iy + 7, 40, 40)
         self.new_conv_btn = Btn(pygame.Rect(w - 145, iy + 7, 80, 35), "Nouvelle conv.", self.new_conversation, primary=False)
         self.send_btn = Btn(pygame.Rect(w - 55, iy + 7, 45, 35), "Valider", self.send_message, primary=True)
+        self.hist_new_conv_btn = Btn(pygame.Rect(0, 0, 220, 34), "+ Nouvelle conversation", self.new_conversation, primary=True)
 
         self.theme_btn = pygame.Rect(w - 100, 25, 80, 30)
         self.status = pygame.Rect(15, h - 30, w - 30, 20)
@@ -494,8 +495,8 @@ class HarmonieApp:
         ts = f_title.render("Historique des conversations", True, theme.TEXT)
         self.screen.blit(ts, (self.chat.x + 20, self.chat.y + 18))
 
-        self.new_conv_btn.rect = pygame.Rect(self.chat.x + 20, self.chat.y + 55, 220, 34)
-        self.new_conv_btn.draw(self.screen, theme, self.icon_surfaces)
+        self.hist_new_conv_btn.rect = pygame.Rect(self.chat.x + 20, self.chat.y + 55, 220, 34)
+        self.hist_new_conv_btn.draw(self.screen, theme, self.icon_surfaces)
 
         self.history_rows = []
         row_h = 34
@@ -693,7 +694,7 @@ class HarmonieApp:
                         self.input_active = self.input_rect.collidepoint(pos)
 
             elif self.active_side == "historique":
-                if self.new_conv_btn.clicked(pos):
+                if self.hist_new_conv_btn.clicked(pos):
                     self.new_conversation()
                     return
                 for rect, conv in self.history_rows:
